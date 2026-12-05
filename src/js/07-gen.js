@@ -117,14 +117,18 @@ function randomAffine(n, dim){
 
 /* Variations that fold space back on itself and so build structure, versus
    the plain ones that only move things around. */
-var WARP_IDS = [2, 3, 8, 9, 13, 28, 27, 6, 7, 10, 12, 19];
-var CALM_IDS = [0, 1, 4, 5, 11, 18, 20, 29];
+var WARP_IDS = [3, 3, 8, 9, 13, 13, 6, 7, 10, 12, 19, 2, 28];
+var CALM_IDS = [0, 0, 4, 5, 11, 18, 20, 1];
+/* the generator's own draw: the round ones (spherical, eyefish, bubble) make smooth discs when they dominate */
+var GEN_IDS = [0,0, 1, 2,2, 3,3,3, 4,4, 5,5, 6,6,6, 7,7, 8,8,8, 9,9,9, 10,10, 11,11, 12,12, 13,13,13, 18, 19,19, 20, 27, 28];
+var GEN_VPICK = [];
+(function(){ var i; for(i = 0; i < GEN_IDS.length; i++) GEN_VPICK.push(varIndexById(GEN_IDS[i])); })();
 
 function randomXformVars(x, warpy){
   var nv = 1 + (Math.random()*3 | 0), picks = [], tot = 0, k, vidx;
   if(warpy){ picks.push(varIndexById(WARP_IDS[(Math.random()*WARP_IDS.length)|0])); }
   for(k = 0; k < nv; k++){
-    vidx = Math.random() < 0.7 ? VPICK[(Math.random()*VPICK.length)|0]
+    vidx = Math.random() < 0.7 ? GEN_VPICK[(Math.random()*GEN_VPICK.length)|0]
                                 : varIndexById(CALM_IDS[(Math.random()*CALM_IDS.length)|0]);
     if(picks.indexOf(vidx) < 0) picks.push(vidx);
   }
@@ -165,12 +169,13 @@ function randomCandidate(){
     f.final = fx;
   }
   f.palIndex = (Math.random()*PALETTES.length) | 0;
+  if(f.palIndex === 6 && Math.random() < 0.8) f.palIndex = 8 + ((Math.random()*PALETTES.length) | 0) % (PALETTES.length - 8);
   f.palStops = paletteStops(f.palIndex);
   f.palOffset = Math.random();
   f.palReverse = Math.random() < 0.4;
   f.vibrancy = 0.5 + Math.random()*0.5;
   f.sparse = flame.sparse;
-  f.gamma = 2.0 + Math.random()*1.0;
+  f.gamma = 1.9 + Math.random()*0.8;
   f.brightness = 1.2 + Math.random()*1.0;
   f.bloom = 0.25 + Math.random()*0.5;
   f.background = flame.background.slice();
@@ -178,50 +183,32 @@ function randomCandidate(){
   return f;
 }
 
-/* Judge the candidate now compiled: a picture needs concentrated structure
-   (a few dense filaments over a lot of empty space), not a dot and not fog. */
-function scoreProbe(p){
-  if(!p.hx || p.n < 200) return -1;
-  var G = 40, grid = new Uint16Array(G*G), k, gx, gy, m = p.n, occ = 0;
-  var x0 = p.mx - p.hx, y0 = p.my - p.hy, sx = G/(2*p.hx), sy = G/(2*p.hy);
-  for(k = 0; k < m; k++){
-    gx = ((probeX[k]-x0)*sx) | 0; gy = ((probeY[k]-y0)*sy) | 0;
-    if(gx >= 0 && gx < G && gy >= 0 && gy < G) grid[gy*G+gx]++;
+/* The best of up to ~60 random candidates, judged on private small
+   histograms (analyzeFlame), so nothing live is touched: sparse dust and
+   low-contrast haze are rejected, exposure is set, the camera framed. */
+var lastMake = null;
+function makeRandomFlame(){
+  var best = null, bestAn = null, bestPen = 1e9, i, t0 = performance.now();
+  for(i = 0; i < 60; i++){
+    var cand = randomCandidate();
+    var an = analyzeFlame(cand);
+    if(!an) continue;
+    var pen = (an.lit < 0.27 ? (0.27 - an.lit) * 30 : (an.lit > 0.62 ? (an.lit - 0.62) * 30 : 0)) +
+              (an.am < 0.58 ? (0.58 - an.am) * 30 : 0) + (an.fill > 1.1 ? (an.fill - 1.1) * 25 : 0);
+    if(pen < bestPen){ bestPen = pen; best = cand; bestAn = an; }
+    if(bestPen < 0.25) break;
+    if(performance.now() - t0 > 260 && best) break;
   }
-  var cnt = [];
-  for(k = 0; k < G*G; k++) if(grid[k]){ cnt.push(grid[k]); occ++; }
-  cnt.sort(function(a, b){ return b - a; });
-  var acc = 0, c80 = 0;
-  for(k = 0; k < cnt.length && acc < m*0.8; k++){ acc += cnt[k]; c80++; }
-  var cover = occ / (G*G);                 /* how much of the frame is touched */
-  var conc = c80 / Math.max(1, occ);       /* low = a few dense ridges */
-  var asp = p.hx / p.hy;
-  var s = 0;
-  if(p.n < 20000*0.5) s -= 2;
-  s -= Math.abs(cover - 0.42) * 3.2;
-  s -= Math.abs(conc - 0.32) * 3.6;
-  if(asp < 0.3 || asp > 3.3) s -= 1.5;
-  return s;
+  if(!best){ best = randomCandidate(); bestAn = analyzeFlame(best); }
+  if(bestAn){ autoExpose(best, 0.5, bestAn); frameFrom(best, bestAn); }
+  lastMake = {pen: bestPen, tries: i, ms: performance.now() - t0};
+  return best;
 }
 
 function randomize(seconds){
-  var from = capturePose(), keep = flame, best = null, bestScore = -1e9, i, p, sc, keepAnim = animOn;
-  animOn = false;
-  for(i = 0; i < 40; i++){
-    var cand = randomCandidate();
-    flame = cand;
-    compile();
-    p = probe(10000);
-    sc = scoreProbe(p);
-    if(!p.ok) sc -= 3;
-    if(sc > bestScore){ bestScore = sc; best = cand; }
-    if(sc > -0.55) break;                    /* good enough: stop searching */
-  }
-  flame = best || keep;
-  compile();
-  var q = probe(24000); fitTo(q);
-  animOn = keepAnim;
-  switchFlame(flame, seconds, from);
+  var from = capturePose();
+  var f = makeRandomFlame();
+  switchFlame(f, seconds, from);
 }
 
 function mutateFlame(amount, seconds){
