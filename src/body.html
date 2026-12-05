@@ -1,0 +1,203 @@
+<div id="stage">
+  <canvas id="flame"></canvas>
+  <canvas id="glflame"></canvas>
+  <canvas id="overlay"></canvas>
+</div>
+
+<div id="status">
+  <div>samples <b id="stSamples">0</b></div>
+  <div>quality <b id="stQual">0</b></div>
+  <div>rate <b id="stRate">0</b></div>
+  <div>fps <b id="stFps">0</b></div>
+  <div>buffer <b id="stRes">-</b></div>
+</div>
+
+<div id="hint">drag a handle to edit &middot; drag empty space to pan &middot; wheel to zoom &middot; H hides the panel</div>
+<div id="toast"></div>
+<div id="err"></div>
+
+<div id="busy"><div id="busybox">
+  <h3 id="busyTitle">Rendering</h3>
+  <p id="busyMsg">&nbsp;</p>
+  <div id="bar"><div id="barfill"></div></div>
+  <button id="busyCancel">Cancel</button>
+</div></div>
+
+<div id="panel">
+  <div id="head">
+    <h1>Fractal <span>Flame</span></h1>
+    <button id="bUndo" title="Undo (Ctrl+Z)">&#8630;</button>
+    <button id="bRedo" title="Redo (Ctrl+Y)">&#8631;</button>
+    <button id="bHide" title="Hide panel (H)">&#10005;</button>
+  </div>
+  <div id="body">
+
+    <div class="sect">
+      <div class="btnrow g2" style="margin-top:10px">
+        <button id="bRandom" class="pri">Randomize &nbsp;R</button>
+        <button id="bMutate" class="pri">Mutate &nbsp;M</button>
+      </div>
+      <select id="selPreset" style="margin-top:8px"></select>
+      <div class="btnrow g4" style="margin-top:6px">
+        <button id="bPause" title="Pause accumulation (space)">Pause</button>
+        <button id="bFit" title="Fit camera to the attractor">Fit</button>
+        <button id="bSaver" title="Screensaver (S)">Saver</button>
+        <button id="bFull" title="Fullscreen (F)">Full</button>
+      </div>
+    </div>
+
+    <details open>
+      <summary>Tone mapping</summary>
+      <div class="sect">
+        <div class="row"><label>Vibrancy</label><input type="range" id="sVib" min="0" max="1" step="0.01"><output id="oVib"></output></div>
+        <div class="note">0 gammas each channel on its own &rarr; pastel. 1 gammas luminance and scales channels together &rarr; saturated neon.</div>
+        <div class="row"><label>Gamma</label><input type="range" id="sGamma" min="0.5" max="4" step="0.01"><output id="oGamma"></output></div>
+        <div class="row"><label>Brightness</label><input type="range" id="sBright" min="0.1" max="6" step="0.01"><output id="oBright"></output></div>
+        <div class="row"><label>Sparse cut</label><input type="range" id="sSparse" min="0" max="8" step="0.1"><output id="oSparse"></output></div>
+        <div class="note">The log curve makes a pixel hit once nearly as bright as one hit ten times, which shows up as speckle wherever samples are thin. This fades pixels by d/(d+cut) in sample units; 0 is the plain formula.</div>
+        <div class="row"><label>Background</label><input type="color" id="cBg"><output></output></div>
+        <label class="chk"><input type="checkbox" id="kTrans"><span>Transparent background in PNG export</span></label>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Palette</summary>
+      <div class="sect">
+        <select id="selPal"></select>
+        <div id="palwrap">
+          <canvas id="palbar"></canvas>
+          <div id="palstops"></div>
+        </div>
+        <div class="stopedit">
+          <input type="color" id="stopColor">
+          <input type="number" id="stopPos" min="0" max="1" step="0.001">
+          <button id="stopDel" title="Delete stop">&#10005;</button>
+        </div>
+        <div class="note" id="palNote">Click the bar to add a stop, drag to move, select to recolour.</div>
+        <div class="row"><label>Rotation</label><input type="range" id="sPalOff" min="0" max="1" step="0.001"><output id="oPalOff"></output></div>
+        <label class="chk"><input type="checkbox" id="kPalRev"><span>Reverse palette</span></label>
+        <div class="note">To cycle the palette over time, set Palette turns in the Animation section.</div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Transforms</summary>
+      <div class="sect">
+        <div id="xtabs"></div>
+        <div class="btnrow g3">
+          <button id="bAddX">+ Add</button>
+          <button id="bDelX">Delete</button>
+          <button id="bTogX">Enable</button>
+        </div>
+        <div class="row"><label>Probability</label><input type="range" id="sXw" min="0.02" max="3" step="0.01"><output id="oXw"></output></div>
+        <div class="row"><label>Colour</label><input type="range" id="sXc" min="0" max="1" step="0.001"><output id="oXc"></output></div>
+        <div class="affine" id="affine"></div>
+        <div class="btnrow g4">
+          <button id="bXreset" title="Reset to identity">Ident</button>
+          <button id="bXrotL" title="Rotate -15 degrees">&#8630;15</button>
+          <button id="bXrotR" title="Rotate +15 degrees">15&#8631;</button>
+          <button id="bXscale" title="Scale 0.9">&#215;0.9</button>
+        </div>
+        <div id="vhead">
+          <b>Variations</b>
+          <button id="bVfilter">Active only</button>
+          <button id="bVclear">Clear</button>
+        </div>
+        <div id="vlist"></div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Final transform</summary>
+      <div class="sect">
+        <label class="chk"><input type="checkbox" id="kFinal"><span>Enable final transform (plot only, no feedback)</span></label>
+        <div class="note">Select the <b>F</b> tab above to edit its affine and variations.</div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Animation</summary>
+      <div class="sect">
+        <div class="btnrow g2">
+          <button id="bAnim" class="pri">Animate &nbsp;A</button>
+          <button id="bRec">Record loop</button>
+        </div>
+        <div class="row"><label>Loop</label><input type="range" id="sLoop" min="4" max="120" step="1"><output id="oLoop"></output></div>
+        <div class="row"><label>Turns/loop</label><input type="range" id="sRot" min="0" max="4" step="1"><output id="oRot"></output></div>
+        <div class="row"><label>Pulse</label><input type="range" id="sPulse" min="0" max="1" step="0.01"><output id="oPulse"></output></div>
+        <div class="row"><label>Drift</label><input type="range" id="sDrift" min="0" max="1" step="0.01"><output id="oDrift"></output></div>
+        <div class="row"><label>Morph</label><input type="range" id="sMorph" min="0" max="1" step="0.01"><output id="oMorph"></output></div>
+        <div class="row"><label>Camera</label><input type="range" id="sCam" min="0" max="1" step="0.01"><output id="oCam"></output></div>
+        <div class="row"><label>Palette</label><input type="range" id="sPalT" min="0" max="3" step="1"><output id="oPalT"></output></div>
+        <div class="row"><label>Trail</label><input type="range" id="sTrail" min="0.5" max="0.995" step="0.005"><output id="oTrail"></output></div>
+        <div class="note">Turns rotates each transform's linear part, pulse breathes its scale,
+        drift slides its origin, morph swings the variation weights and camera sways the view.
+        Every channel runs a whole number of cycles per loop, so at the end of one loop the flame
+        is exactly back where it started and a recorded clip repeats seamlessly.</div>
+        <div class="note">Animating re-accumulates every frame against a decaying history &mdash; trail
+        is how much survives each frame. Stopping bakes what you see into the flame and the still
+        image's progressive refinement resumes.</div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Screensaver</summary>
+      <div class="sect">
+        <label class="chk"><input type="checkbox" id="kSaverAuto"><span>Enter automatically when idle</span></label>
+        <div class="row"><label>Idle after</label><input type="range" id="sIdle" min="10" max="600" step="5"><output id="oIdle"></output></div>
+        <div class="row"><label>New flame</label><input type="range" id="sInterval" min="15" max="600" step="5"><output id="oInterval"></output></div>
+        <div class="row"><label>Cross-fade</label><input type="range" id="sFade" min="0.5" max="10" step="0.1"><output id="oFade"></output></div>
+        <div class="note">The screensaver hides every control and runs the Animation settings above, replacing the flame every so often with a cross-fade rather than a cut.</div>
+        <label class="chk"><input type="checkbox" id="kSaverMut"><span>Mutate rather than fully randomize</span></label>
+        <label class="chk"><input type="checkbox" id="kSaverKeep"><span>Keep the screensaver's flame when it exits</span></label>
+        <div class="note">With that off, the screensaver is a viewer rather than an editor: it cycles through mutations while it runs and hands your own flame back untouched when you leave it. Automatic entry is off by default for the same reason.</div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Quality &amp; performance</summary>
+      <div class="sect">
+        <div class="row"><label>Renderer</label>
+          <select id="selRend"><option value="cpu">CPU (stable)</option><option value="auto">GPU 4K (experimental)</option></select>
+          <output id="oRend"></output></div>
+        <div class="note" id="rendNote"></div>
+        <div class="row"><label>Resolution</label><input type="range" id="sScale" min="0.25" max="1" step="0.05"><output id="oScale"></output></div>
+        <label class="chk"><input type="checkbox" id="kSS"><span>2&#215; supersample (sharper, 4&#215; the memory)</span></label>
+        <label class="chk"><input type="checkbox" id="kAdapt"><span>Adapt sample budget to hold 30fps</span></label>
+        <div class="row"><label>Budget</label><input type="range" id="sBudget" min="20" max="3000" step="10"><output id="oBudget"></output></div>
+        <div class="note">Budget is thousands of points per frame. The histogram is never cleared unless a parameter changes, so the image keeps refining for as long as you leave it.</div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Export &amp; save</summary>
+      <div class="sect">
+        <div class="row"><label>PNG size</label>
+          <select id="selMult"><option value="1">1&#215; screen</option><option value="2">2&#215;</option><option value="4">4&#215;</option></select>
+          <output id="oMult"></output></div>
+        <div class="btnrow g2"><button id="bPng" class="pri">Save PNG &nbsp;P</button><button id="bCopyJson">Copy JSON</button></div>
+        <textarea id="json" spellcheck="false" placeholder="Flame parameters as JSON"></textarea>
+        <div class="btnrow g3" style="margin-top:6px">
+          <button id="bDump">Export</button>
+          <button id="bLoad">Import</button>
+          <button id="bDefault">Default</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="kStore"><span>Remember flame and settings in this browser</span></label>
+      </div>
+    </details>
+
+    <details>
+      <summary>Keys</summary>
+      <div class="sect note" style="line-height:1.7">
+        <b>space</b> pause/resume &nbsp; <b>R</b> randomize &nbsp; <b>M</b> mutate<br>
+        <b>A</b> animate &nbsp; <b>S</b> screensaver &nbsp; <b>F</b> fullscreen &nbsp; <b>H</b> hide UI &nbsp; <b>P</b> save PNG<br>
+        <b>Ctrl+Z / Ctrl+Y</b> undo, redo &nbsp; <b>1&hellip;6</b> select transform<br>
+        On the canvas: drag a corner handle to set that basis vector, drag inside
+        the triangle to translate, <b>shift</b>+corner to rotate rigidly,
+        <b>alt</b>+corner to scale uniformly.
+      </div>
+    </details>
+
+  </div>
+</div>
+
