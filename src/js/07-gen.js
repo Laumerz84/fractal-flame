@@ -416,3 +416,72 @@ function refreshAnimState(){
   accWeight = 1;
   allocate();
 }
+
+/* =====================================================================
+   V2 CONTRACT STUBS  (docs/v2-contract.md)
+   Working placeholders so every part of the page can be built and tested
+   on its own.  The motion/content work replaces these bodies; the names
+   and signatures stay.
+   ===================================================================== */
+/* The preset library: [{name:String, group:String, flame:Object}].
+   flame is a complete flame object (what Export produces); it is passed
+   through normalizeFlame before use.  A flame without a view is auto-fitted. */
+var LIBRARY = [];
+(function(){
+  var i, k;
+  for(i = 0; i < PRESETS.length; i++){
+    var pr = PRESETS[i], f = defaultFlame();
+    f.xforms = [];
+    for(k = 0; k < pr.x.length; k++) f.xforms.push(mkXform(pr.x[k].co, pr.x[k].v || {0:1}, pr.x[k].w, pr.x[k].c));
+    f.gamma = pr.gamma; f.brightness = pr.bright;
+    f.vibrancy = pr.vib === undefined ? 1 : pr.vib;
+    f.sparse = pr.sparse === undefined ? 0 : pr.sparse;
+    f.palIndex = pr.pal; f.palStops = paletteStops(pr.pal);
+    delete f.view;
+    LIBRARY.push({name: pr.name, group: 'Classic IFS', flame: f});
+  }
+})();
+
+/* True while the picture is morphing from one flame to another.  The main
+   loop calls stepTransition(dt) once per frame while it is true, and treats
+   the frame like an animated one (decaying history instead of endless
+   accumulation). */
+var transOn = false;
+function stepTransition(dt){ }
+
+/* Replace the live flame with f (already normalized), morphing over
+   `seconds` (0 or undefined = the default; pass 0 for an instant cut).
+   Does NOT touch undo, the UI or storage: callers do that. */
+function switchFlame(f, seconds){
+  flame = f;
+  selX = 0; selStop = 0;
+  compile();
+  resetAccumulation();
+}
+
+/* Load library entry i the way a user action would: undo step, morph,
+   auto-fit when the entry has no view, UI refresh, save, toast. */
+function applyLibrary(i){
+  var e = LIBRARY[i];
+  if(!e) return;
+  commit();
+  var hasView = !!e.flame.view;
+  switchFlame(normalizeFlame(cloneFlame(e.flame)));
+  if(!hasView) autoFit();
+  syncUI();
+  buildPaletteEditor();
+  commit();
+  saveSoon();
+  toast(e.name);
+}
+
+/* Draw a small preview of flame object f into a 2D canvas, at the canvas's
+   own width x height, without disturbing the live flame or its
+   accumulation.  Synchronous and cheap enough to call once per idle slot. */
+function renderThumb(f, canvas){
+  var c = canvas.getContext('2d'), g = c.createLinearGradient(0, 0, canvas.width, canvas.height), i;
+  var st = (f.palStops && f.palStops.length >= 2) ? f.palStops : paletteStops(0);
+  for(i = 0; i < st.length; i++) g.addColorStop(Math.min(1, Math.max(0, st[i].p)), rgb2hex(st[i].c));
+  c.fillStyle = g;
+  c.fillRect(0, 0, canvas.width, canvas.height);
+}

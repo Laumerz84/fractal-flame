@@ -114,6 +114,8 @@ function defaultFlame(){
     brightness: 1.6,
     vibrancy: 0.72,
     sparse: 1.2,
+    /* v2 look (GPU renderer): see docs/v2-contract.md */
+    bloom: 0.45, bloomRadius: 1.0, saturation: 1.1, highlights: 0.6, estimator: 1.0, vignette: 0.2,
     view: {cx:0, cy:0, zoom:0.42, rot:0}
   };
 }
@@ -196,7 +198,7 @@ function applyPreset(i){
 
 
 var settings = {
-  renderer: 'cpu', renderScale: 0.7, ss: 1, adaptive: true, budget: 240,
+  renderer: 'auto', renderScale: 1, ss: 1, adaptive: true, budget: 240,
   saverAuto: false, idle: 300, interval: 90, fade: 3.0, saverMutate: true, saverKeep: false,
   store: true, pngMult: 2
 };

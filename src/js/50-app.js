@@ -3,7 +3,7 @@
    PERSISTENCE  -  every access guarded, so a browser with storage
    disabled just quietly loses the memory and keeps working.
    --------------------------------------------------------------------- */
-var STORE_KEY = 'fractal-flame-v1';
+var STORE_KEY = 'fractal-flame-v2';
 var HANDOFF = 'fractal-flame-handoff';
 var saveTimer = 0;
 function saveSoon(){
@@ -147,3 +147,53 @@ window.addEventListener('resize', function(){
   buildPaletteEditor();
   drawOverlay();
   requestAnimationFrame(frame);
+})();
+
+window.flameApp = {
+  get flame(){ return flame; },
+  settings: settings,
+  anim: anim,
+  animate: function(on){ if(on !== anim.on) toggleAnimate(); },
+  preset: applyPreset,
+  library: function(){ return LIBRARY; },
+  applyLibrary: function(i){ applyLibrary(i); },
+  setRenderer: function(mode){ var s = $('selRend'); s.value = mode; s.dispatchEvent(new Event('change', {bubbles:true})); },
+  randomize: function(){ randomize(); syncUI(); buildPaletteEditor(); },
+  mutate: function(a){ mutateFlame(a); syncUI(); buildPaletteEditor(); },
+  probe: function(){ return probe(20000); },
+  enterSaver: function(){ enterSaver(); syncUI(); },
+  nextSaver: nextSaverFlame,
+  exitSaver: function(){ exitSaver(); syncUI(); },
+  iterate: function(n){ iterate(n); dirtyDisplay = true; },
+  render: function(){ toneMap(); dirtyDisplay = false; },
+  get phase(){ return animPhase; },
+  poseSnapshot: function(u){
+    var keep = animPhase, out, i;
+    animPhase = u; applyAnimation();
+    out = Array.prototype.slice.call(ca);
+    for(i = 0; i < vW.length; i++) out.push(vW[i]);
+    out.push(viewZoomMul, viewRotAdd, palAnimOff);
+    animPhase = keep; applyAnimation();
+    return out;
+  },
+  benchGPU: function(frames, rounds){
+    if(!gpuOn) return null;
+    var k = gpuK, i;
+    if(rounds) gpuK = rounds;
+    gpuUploadFlame(); gpuRender(0.016); gl.finish();
+    var t0 = performance.now();
+    for(i = 0; i < frames; i++) gpuRender(0.016);
+    gl.finish();
+    var ms = performance.now() - t0;
+    var pts = frames * gpuK * GP * GP;
+    var out = {frames: frames, rounds: gpuK, ms: ms, msPerFrame: ms/frames,
+               samplesPerSec: pts / (ms/1000), cells: histW*histH};
+    gpuK = k;
+    return out;
+  },
+  gpu: function(){ return {on: gpuOn, why: gpuWhy, rounds: gpuK, particles: GP*GP,
+                           dmax: gpuDmax, cells: histW*histH}; },
+  stats: function(){ return {samples: totalSamples, dmax: gpuOn ? gpuDmax : dmax, hist: histW + 'x' + histH,
+                             quality: totalSamples/(histW*histH)}; }
+};
+

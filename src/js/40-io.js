@@ -45,6 +45,12 @@ function normalizeFlame(f){
   out.brightness = Math.min(6, Math.max(0.1, num(f.brightness, 1.6)));
   out.vibrancy = clamp01(num(f.vibrancy, 0.7));
   out.sparse = Math.min(8, Math.max(0, num(f.sparse, 1.2)));
+  out.bloom = Math.min(2, Math.max(0, num(f.bloom, 0.45)));
+  out.bloomRadius = Math.min(3, Math.max(0.3, num(f.bloomRadius, 1)));
+  out.saturation = Math.min(2, Math.max(0, num(f.saturation, 1.1)));
+  out.highlights = clamp01(num(f.highlights, 0.6));
+  out.estimator = Math.min(3, Math.max(0, num(f.estimator, 1)));
+  out.vignette = clamp01(num(f.vignette, 0.2));
   if(f.view){
     out.view = {cx:num(f.view.cx,0), cy:num(f.view.cy,0),
                 zoom:Math.max(0.005, Math.min(600, num(f.view.zoom, 0.42))), rot:num(f.view.rot,0)};
