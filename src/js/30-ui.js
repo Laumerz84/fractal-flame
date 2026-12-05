@@ -36,9 +36,19 @@ function xformColor(x, alpha){
          Math.round(c[2]*k*255) + ',' + alpha + ')';
 }
 
+/* Edit handles are off by default.  They show when asked for with E (or the
+   checkbox), and automatically while the Shape tab is open. */
+var handlesPref = null, activeTab = 'look', overlayDrawn = true;
+function handlesOn(){
+  if(handlesPref !== null) return handlesPref;
+  return activeTab === 'shape' && !hideUI;
+}
 function drawOverlay(){
+  var on = !saver && handlesOn();
+  if(!on && !overlayDrawn) return;      /* nothing on it: leave the canvas alone */
   ctxO.clearRect(0, 0, cssW, cssH);
-  if(saver || hideUI) return;
+  overlayDrawn = on;
+  if(!on) return;
   var list = [], i;
   for(i = 0; i < flame.xforms.length; i++) list.push({x:flame.xforms[i], i:i});
   if(flame.finalEnabled) list.push({x:flame.final, i:-1});
@@ -128,14 +138,58 @@ function pointInTri(px, py, a, b, c){
   return !(neg && pos);
 }
 
+/* Pointers on the picture.  One pointer pans (or drags a handle when the
+   handles are showing); two pointers pinch: zoom about their midpoint, and
+   twisting them rotates the view.  A pinch edits only the view, never a
+   transform, so a second finger landing mid-drag just drops the drag. */
+var ptrs = {}, pinch = null;
+function ptrCount(){ var n = 0, k; for(k in ptrs) n++; return n; }
+function ptrList(){ var l = [], k; for(k in ptrs) l.push(ptrs[k]); return l; }
+function clampZoom(z){ return Math.max(0.005, Math.min(600, z)); }
+
+function startPinch(){
+  var l = ptrList(), a = l[0], b = l[1], v = flame.view;
+  var mx = (a.x + b.x)/2, my = (a.y + b.y)/2;
+  pinch = {d0: Math.max(8, Math.hypot(b.x - a.x, b.y - a.y)), a0: Math.atan2(b.y - a.y, b.x - a.x),
+           z0: v.zoom, r0: v.rot, w0: screenToWorld(mx, my), pre: snapshot(), armed: false};
+}
+function movePinch(){
+  var l = ptrList(), a = l[0], b = l[1], v = flame.view;
+  if(!a || !b || !pinch) return;
+  var mx = (a.x + b.x)/2, my = (a.y + b.y)/2;
+  var d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
+  if(!pinch.armed){
+    if(Math.abs(d - pinch.d0) < 4 && Math.abs(an - pinch.a0) < 0.03) return;
+    pinch.armed = true;
+    pushUndo(pinch.pre);
+  }
+  v.zoom = clampZoom(pinch.z0 * d / pinch.d0);
+  v.rot = pinch.r0 - (an - pinch.a0);
+  updateView();
+  var after = screenToWorld(mx, my);
+  v.cx += pinch.w0[0] - after[0];
+  v.cy += pinch.w0[1] - after[1];
+  resetAccumulation();
+  syncViewUI();
+}
+
 cvO.addEventListener('pointerdown', function(e){
   poke();
   if(saver){ exitSaver(); return; }
   var r = cvO.getBoundingClientRect();
   var mx = e.clientX - r.left, my = e.clientY - r.top;
-  var hit = hitHandle(mx, my);
-  var idx = hit ? hit.idx : hitTriangle(mx, my);
-  if(idx !== null && idx !== undefined){
+  ptrs[e.pointerId] = {x: mx, y: my};
+  try{ cvO.setPointerCapture(e.pointerId); }catch(err){}
+  if(ptrCount() === 2){
+    drag = null;                       /* a second finger turns the gesture into a pinch */
+    startPinch();
+    return;
+  }
+  if(ptrCount() > 2) return;
+  var hit = null, idx = null;
+  if(handlesOn()){
+    hit = hitHandle(mx, my);
+    idx = hit ? hit.idx : hitTriangle(mx, my);
     if(idx === -1 && !flame.finalEnabled) idx = null;
   }
   /* Nothing is edited on pointerdown.  A drag only becomes an edit once the
@@ -151,14 +205,15 @@ cvO.addEventListener('pointerdown', function(e){
     drag = {mode: hit ? hit.mode : 'move', idx: idx, sx: mx, sy: my, armed: false,
             pre: snapshot(), shift: e.shiftKey, alt: e.altKey || e.metaKey};
   }
-  try{ cvO.setPointerCapture(e.pointerId); }catch(err){}
 });
 
 cvO.addEventListener('pointermove', function(e){
   poke();
-  if(!drag) return;
   var r = cvO.getBoundingClientRect();
   var mx = e.clientX - r.left, my = e.clientY - r.top;
+  if(ptrs[e.pointerId]){ ptrs[e.pointerId].x = mx; ptrs[e.pointerId].y = my; }
+  if(pinch){ movePinch(); return; }
+  if(!drag) return;
 
   if(!drag.armed){
     if(Math.hypot(mx - drag.sx, my - drag.sy) < 3) return;   /* dead zone */
@@ -222,28 +277,50 @@ cvO.addEventListener('pointermove', function(e){
 });
 
 function endDrag(e){
+  delete ptrs[e.pointerId];
+  try{ cvO.releasePointerCapture(e.pointerId); }catch(err){}
+  if(pinch){
+    var wasArmed = pinch.armed;
+    if(ptrCount() < 2){ pinch = null; if(wasArmed){ lastCommitted = snapshot(); saveSoon(); } }
+    /* the finger left on the glass does not start a pan from where it is */
+    if(ptrCount() === 1){ drag = null; }
+    return;
+  }
   if(!drag) return;
   var was = drag.armed;
   drag = null;
-  try{ cvO.releasePointerCapture(e.pointerId); }catch(err){}
-  if(was) lastCommitted = snapshot();
+  if(was){ lastCommitted = snapshot(); saveSoon(); }
 }
 cvO.addEventListener('pointerup', endDrag);
 cvO.addEventListener('pointercancel', endDrag);
 
-cvO.addEventListener('wheel', function(e){
-  e.preventDefault();
-  poke();
-  if(saver){ exitSaver(); return; }
-  var r = cvO.getBoundingClientRect();
-  var mx = e.clientX - r.left, my = e.clientY - r.top;
+cvO.addEventListener('dblclick', function(){
+  if(saver) return;
+  commit(); autoFit(); syncViewUI(); saveSoon();
+});
+
+/* zoom about a screen point, keeping the world point under it fixed */
+function zoomAt(mx, my, factor){
   var before = screenToWorld(mx, my);
-  flame.view.zoom = Math.max(0.005, Math.min(600, flame.view.zoom * Math.exp(-e.deltaY * 0.0016)));
+  flame.view.zoom = clampZoom(flame.view.zoom * factor);
   updateView();
   var after = screenToWorld(mx, my);
   flame.view.cx += before[0] - after[0];
   flame.view.cy += before[1] - after[1];
   resetAccumulation();
+  syncViewUI();
+}
+var wheelCommitTimer = 0;
+cvO.addEventListener('wheel', function(e){
+  e.preventDefault();
+  poke();
+  if(saver){ exitSaver(); return; }
+  var r = cvO.getBoundingClientRect();
+  var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  if(!wheelCommitTimer) lastCommitted = snapshot();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-dy * 0.0016));
+  clearTimeout(wheelCommitTimer);
+  wheelCommitTimer = setTimeout(function(){ wheelCommitTimer = 0; commit(); saveSoon(); }, 450);
 }, {passive:false});
 
 /* ---------------------------------------------------------------------
@@ -355,6 +432,12 @@ function syncUI(){
   $('sGamma').value = flame.gamma;       $('oGamma').textContent = flame.gamma.toFixed(2);
   $('sBright').value = flame.brightness; $('oBright').textContent = flame.brightness.toFixed(2);
   $('sSparse').value = flame.sparse;     $('oSparse').textContent = flame.sparse.toFixed(2);
+  var li;
+  for(li = 0; li < LOOK.length; li++){
+    var lk = LOOK[li];
+    $(lk.s).value = flame[lk.f]; $(lk.o).textContent = flame[lk.f].toFixed(2);
+  }
+  syncViewUI();
   $('cBg').value = rgb2hex(flame.background);
   $('kTrans').checked = flame.transparentBg;
   $('selPal').value = String(flame.palIndex);
@@ -374,7 +457,8 @@ function syncUI(){
   $('sPalT').value = anim.palette;        $('oPalT').textContent = String(anim.palette);
   $('sTrail').value = anim.trail;         $('oTrail').textContent = anim.trail.toFixed(3);
   $('bAnim').classList.toggle('on', anim.on);
-  $('bAnim').textContent = anim.on ? 'Stop  A' : 'Animate  A';
+  $('bAnimP').classList.toggle('on', anim.on);
+  $('bAnimP').textContent = anim.on ? 'Stop  A' : 'Animate  A';
   $('bRec').disabled = recording;
   $('bRec').textContent = recording ? 'Recording' : 'Record loop';
   $('kSaverMut').checked = settings.saverMutate;
@@ -388,12 +472,36 @@ function syncUI(){
   $('kStore').checked = settings.store;
   $('selMult').value = String(settings.pngMult);
   $('bPause').classList.toggle('on', paused);
-  $('bPause').textContent = paused ? 'Resume' : 'Pause';
+  $('icPause').style.display = paused ? 'none' : '';
+  $('icPlay').style.display = paused ? '' : 'none';
+  $('bPause').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  $('bPanel').classList.toggle('on', !hideUI);
+  $('kHandles').checked = handlesOn();
+  document.body.classList.toggle('handles', handlesOn());
   $('bSaver').classList.toggle('on', saver);
   $('bVfilter').classList.toggle('on', showActiveOnly);
   updateMultLabel();
   syncTransformUI();
   refreshUndoButtons();
+}
+/* Look fields that are display-only: the slider id, readout id and field. */
+var LOOK = [
+  {s:'sBloom', o:'oBloom',  f:'bloom'},
+  {s:'sBloomR',o:'oBloomR', f:'bloomRadius'},
+  {s:'sSat',   o:'oSat',    f:'saturation'},
+  {s:'sHigh',  o:'oHigh',   f:'highlights'},
+  {s:'sEst',   o:'oEst',    f:'estimator'},
+  {s:'sVig',   o:'oVig',    f:'vignette'}
+];
+/* zoom and rotation readouts follow the view, which the mouse also moves */
+function syncViewUI(){
+  var v = flame.view;
+  if(!v) return;
+  var z = $('sZoom'), r = $('sRotV');
+  if(document.activeElement !== z) z.value = Math.log(v.zoom);
+  if(document.activeElement !== r) r.value = Math.round(((v.rot * 180/PI + 180) % 360 + 360) % 360 - 180);
+  $('oZoom').textContent = (v.zoom < 10 ? v.zoom.toFixed(2) : v.zoom.toFixed(1)) + '×';
+  $('oRotV').textContent = Math.round(((v.rot * 180/PI + 180) % 360 + 360) % 360 - 180) + '°';
 }
 function updateMultLabel(){
   var m = settings.pngMult;
@@ -522,9 +630,11 @@ $('stopDel').addEventListener('click', function(){
    CONTROL WIRING
    --------------------------------------------------------------------- */
 function poke(){ lastInput = performance.now(); }
-function bindSlider(sid, oid, setter, fmt, after){
+/* def (optional) returns the value a double-click resets the slider to */
+function bindSlider(sid, oid, setter, fmt, after, def){
   var s = $(sid), o = $(oid);
   s.addEventListener('pointerdown', function(){ lastCommitted = snapshot(); });
+  s.addEventListener('keydown', function(){ if(lastCommitted === null) lastCommitted = snapshot(); });
   s.addEventListener('input', function(){
     var v = parseFloat(s.value);
     setter(v);
@@ -532,27 +642,48 @@ function bindSlider(sid, oid, setter, fmt, after){
     after();
   });
   s.addEventListener('change', function(){ commit(); saveSoon(); });
+  if(def){
+    s.addEventListener('dblclick', function(){
+      lastCommitted = snapshot();
+      s.value = def();
+      s.dispatchEvent(new Event('input', {bubbles:true}));
+      s.dispatchEvent(new Event('change', {bubbles:true}));
+    });
+  }
 }
+var DEF = defaultFlame(), DANIM = {loop:24, rotate:1, pulse:0.25, drift:0.18, morph:0.30, camera:0.20, palette:0, trail:0.975};
+function dflt(k){ return function(){ return DEF[k]; }; }
+function danim(k){ return function(){ return DANIM[k]; }; }
 function f2(v){ return v.toFixed(2); }
 function f3(v){ return v.toFixed(3); }
 function fs(v){ return Math.round(v) + 's'; }
 
-bindSlider('sVib','oVib', function(v){ flame.vibrancy = v; }, f2, displayChanged);
-bindSlider('sGamma','oGamma', function(v){ flame.gamma = v; }, f2, displayChanged);
-bindSlider('sBright','oBright', function(v){ flame.brightness = v; }, f2, displayChanged);
-bindSlider('sSparse','oSparse', function(v){ flame.sparse = v; }, f2, displayChanged);
-bindSlider('sPalOff','oPalOff', function(v){ flame.palOffset = v; }, f2, function(){ recolour(); drawPalBar(); });
+bindSlider('sVib','oVib', function(v){ flame.vibrancy = v; }, f2, displayChanged, dflt('vibrancy'));
+bindSlider('sGamma','oGamma', function(v){ flame.gamma = v; }, f2, displayChanged, dflt('gamma'));
+bindSlider('sBright','oBright', function(v){ flame.brightness = v; }, f2, displayChanged, dflt('brightness'));
+bindSlider('sSparse','oSparse', function(v){ flame.sparse = v; }, f2, displayChanged, dflt('sparse'));
+(function(){
+  /* the v2 look fields never restart accumulation: only the display redraws */
+  LOOK.forEach(function(lk){
+    bindSlider(lk.s, lk.o, function(v){ flame[lk.f] = v; }, f2, displayChanged, dflt(lk.f));
+  });
+})();
+bindSlider('sZoom','oZoom', function(v){ flame.view.zoom = clampZoom(Math.exp(v)); }, function(){ return flame.view.zoom.toFixed(2) + '×'; },
+           function(){ resetAccumulation(); syncViewUI(); }, function(){ return Math.log(0.42); });
+bindSlider('sRotV','oRotV', function(v){ flame.view.rot = v * PI/180; }, function(v){ return Math.round(v) + '°'; },
+           function(){ resetAccumulation(); }, function(){ return 0; });
+bindSlider('sPalOff','oPalOff', function(v){ flame.palOffset = v; }, f2, function(){ recolour(); drawPalBar(); }, function(){ return 0; });
 bindSlider('sIdle','oIdle', function(v){ settings.idle = v; }, fs, function(){});
 bindSlider('sInterval','oInterval', function(v){ settings.interval = v; }, fs, function(){});
 bindSlider('sFade','oFade', function(v){ settings.fade = v; }, function(v){ return v.toFixed(1)+'s'; }, function(){});
-bindSlider('sLoop','oLoop',   function(v){ anim.loop = v; },   function(v){ return Math.round(v)+'s'; }, function(){});
-bindSlider('sRot','oRot',     function(v){ anim.rotate = v; }, function(v){ return String(Math.round(v)); }, function(){});
-bindSlider('sPulse','oPulse', function(v){ anim.pulse = v; },  f2, function(){});
-bindSlider('sDrift','oDrift', function(v){ anim.drift = v; },  f2, function(){});
-bindSlider('sMorph','oMorph', function(v){ anim.morph = v; },  f2, function(){});
-bindSlider('sCam','oCam',     function(v){ anim.camera = v; }, f2, function(){});
-bindSlider('sPalT','oPalT',   function(v){ anim.palette = v; },function(v){ return String(Math.round(v)); }, function(){});
-bindSlider('sTrail','oTrail', function(v){ anim.trail = v; },  f3, function(){});
+bindSlider('sLoop','oLoop',   function(v){ anim.loop = v; },   function(v){ return Math.round(v)+'s'; }, function(){}, danim('loop'));
+bindSlider('sRot','oRot',     function(v){ anim.rotate = v; }, function(v){ return String(Math.round(v)); }, function(){}, danim('rotate'));
+bindSlider('sPulse','oPulse', function(v){ anim.pulse = v; },  f2, function(){}, danim('pulse'));
+bindSlider('sDrift','oDrift', function(v){ anim.drift = v; },  f2, function(){}, danim('drift'));
+bindSlider('sMorph','oMorph', function(v){ anim.morph = v; },  f2, function(){}, danim('morph'));
+bindSlider('sCam','oCam',     function(v){ anim.camera = v; }, f2, function(){}, danim('camera'));
+bindSlider('sPalT','oPalT',   function(v){ anim.palette = v; },function(v){ return String(Math.round(v)); }, function(){}, danim('palette'));
+bindSlider('sTrail','oTrail', function(v){ anim.trail = v; },  f3, function(){}, danim('trail'));
 bindSlider('sXw','oXw', function(v){ if(selX >= 0) selXform().weight = v; }, f2, paramChanged);
 bindSlider('sXc','oXc', function(v){ selXform().color = v; }, f3, function(){ paramChanged(); drawOverlay(); });
 bindSlider('sScale','oScale', function(v){ settings.renderScale = v; },
@@ -582,22 +713,8 @@ $('selRend').addEventListener('change', function(){
   if(want === settings.renderer) return;
   settings.renderer = want;
   gpuWhy = '';
-  if(want === 'cpu'){
-    /* dropping to the CPU is clean: the GL objects are simply left alone */
-    allocate(); updateMultLabel(); syncUI(); saveSoon();
-    toast('CPU renderer');
-    return;
-  }
-  /* Going the other way is not.  Re-initialising WebGL in place leaves the
-     iterate pass silently not accumulating - a bug I have not pinned down -
-     so this direction takes a clean restart instead of a half-working
-     pipeline.  The flame and settings are handed across, whether or not
-     the user asked for them to be remembered. */
-  try{
-    sessionStorage.setItem(HANDOFF, JSON.stringify({flame:flame, settings:settings, anim:anim}));
-  }catch(e){}
-  toast('Restarting on the GPU…');
-  setTimeout(function(){ try{ location.reload(); }catch(e){} }, 350);
+  allocate(); updateMultLabel(); syncUI(); saveSoon();
+  toast(want === 'cpu' ? 'CPU renderer' : 'GPU renderer');
 });
 $('kSS').addEventListener('change', function(){
   settings.ss = $('kSS').checked ? 2 : 1; allocate(); updateMultLabel(); saveSoon();
@@ -621,26 +738,36 @@ $('selPal').addEventListener('change', function(){
   selStop = 0;
   recolour(); buildPaletteEditor(); commit(); saveSoon();
 });
-$('selPreset').addEventListener('change', function(){
-  var v = parseInt($('selPreset').value, 10);
-  $('selPreset').value = '-1';
-  if(v >= 0) applyPreset(v);
-});
 $('selMult').addEventListener('change', function(){
   settings.pngMult = parseInt($('selMult').value, 10); updateMultLabel(); saveSoon();
 });
 
-$('bRandom').addEventListener('click', function(){ commit(); randomize(); syncUI(); buildPaletteEditor(); saveSoon(); toast('New flame'); });
-$('bMutate').addEventListener('click', function(){ commit(); mutateFlame(1); syncUI(); buildPaletteEditor(); saveSoon(); toast('Mutated'); });
-$('bPause').addEventListener('click', function(){ paused = !paused; syncUI(); });
-$('bFit').addEventListener('click', function(){ commit(); autoFit(); toast('Framed'); });
-$('bSaver').addEventListener('click', function(){ if(saver) exitSaver(); else enterSaver(); syncUI(); });
+function doRandomize(){ commit(); randomize(); libCleared(); syncUI(); buildPaletteEditor(); saveSoon(); toast('New flame'); }
+function doMutate(){ commit(); mutateFlame(1); libCleared(); syncUI(); buildPaletteEditor(); saveSoon(); toast('Mutated'); }
+function doFit(){ commit(); autoFit(); syncViewUI(); saveSoon(); toast('Framed'); }
+function togglePause(){ paused = !paused; syncUI(); }
+function toggleSaver(){ if(saver) exitSaver(); else enterSaver(); syncUI(); }
+function setPanelHidden(h){
+  hideUI = h;
+  document.body.classList.toggle('hideui', hideUI);
+  syncUI(); drawOverlay();
+}
+function toggleHandles(){ handlesPref = !handlesOn(); syncUI(); drawOverlay(); }
+$('bRandom').addEventListener('click', doRandomize);
+$('bMutate').addEventListener('click', doMutate);
+$('bPause').addEventListener('click', togglePause);
+$('bFit').addEventListener('click', doFit);
+$('bSaver').addEventListener('click', toggleSaver);
 $('bFull').addEventListener('click', toggleFullscreen);
 $('bAnim').addEventListener('click', function(){ toggleAnimate(); });
+$('bAnimP').addEventListener('click', function(){ toggleAnimate(); });
 $('bRec').addEventListener('click', recordLoop);
-$('bHide').addEventListener('click', function(){ hideUI = true; document.body.classList.add('hideui'); drawOverlay(); });
+$('bShot').addEventListener('click', function(){ exportPNG(); });
+$('bHide').addEventListener('click', function(){ setPanelHidden(true); });
+$('bPanel').addEventListener('click', function(){ setPanelHidden(!hideUI); });
 $('bUndo').addEventListener('click', undo);
 $('bRedo').addEventListener('click', redo);
+$('kHandles').addEventListener('change', function(){ handlesPref = $('kHandles').checked; syncUI(); drawOverlay(); });
 
 $('bAddX').addEventListener('click', function(){
   if(flame.xforms.length >= 6) return;

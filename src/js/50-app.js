@@ -66,31 +66,48 @@ window.addEventListener('keydown', function(e){
   poke();
   if(saver){
     exitSaver(); syncUI();
-    if(e.key === 's' || e.key === 'S') return;
-    return;
-  }
-  var tn = e.target && e.target.tagName;
-  if(tn === 'INPUT' || tn === 'SELECT' || tn === 'TEXTAREA'){
-    if((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')){ e.preventDefault(); undo(); }
     return;
   }
   var k = e.key;
+  if(k === 'Escape'){
+    if(helpOpen()) closeHelp();
+    else if(presetsOpen()) closePresets();
+    return;
+  }
+  var tn = e.target && e.target.tagName;
+  var ty = tn === 'INPUT' ? e.target.type : '';
+  var typing = tn === 'SELECT' || tn === 'TEXTAREA' || ty === 'text' || ty === 'number';
+  /* a slider or checkbox that kept focus after a click keeps only the keys it uses itself */
+  var own = (ty === 'range' && k.indexOf('Arrow') === 0) || (ty === 'checkbox' && (k === ' ' || k === 'Enter')) || ty === 'color' && k === 'Enter';
+  if(typing || own){
+    if((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')){ e.preventDefault(); undo(); }
+    return;
+  }
+  if(k === 'F1'){ e.preventDefault(); toggleHelp(); return; }
   if((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); return; }
   if((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')){ e.preventDefault(); redo(); return; }
   if(e.ctrlKey || e.metaKey || e.altKey) return;
+  /* Space / Enter on a focused button press that button (keyboard users) */
+  if(tn === 'BUTTON' && (k === ' ' || k === 'Enter')) return;
+  if(k === '?'){ e.preventDefault(); toggleHelp(); return; }
+  if(helpOpen()) return;
 
-  if(k === ' '){ e.preventDefault(); paused = !paused; syncUI(); }
-  else if(k === 'r' || k === 'R'){ commit(); randomize(); syncUI(); buildPaletteEditor(); saveSoon(); toast('New flame'); }
-  else if(k === 'm' || k === 'M'){ commit(); mutateFlame(1); syncUI(); buildPaletteEditor(); saveSoon(); toast('Mutated'); }
-  else if(k === 'a' || k === 'A'){ toggleAnimate(); }
-  else if(k === 's' || k === 'S'){ enterSaver(); syncUI(); }
-  else if(k === 'f' || k === 'F'){ toggleFullscreen(); }
-  else if(k === 'h' || k === 'H'){
-    hideUI = !hideUI;
-    document.body.classList.toggle('hideui', hideUI);
-    drawOverlay();
-  }
-  else if(k === 'p' || k === 'P'){ exportPNG(); }
+  if(k === ' '){ e.preventDefault(); togglePause(); }
+  else if(k === 'r' || k === 'R') doRandomize();
+  else if(k === 'm' || k === 'M') doMutate();
+  else if(k === 'a' || k === 'A') toggleAnimate();
+  else if(k === 's' || k === 'S') toggleSaver();
+  else if(k === 'f' || k === 'F') toggleFullscreen();
+  else if(k === 'h' || k === 'H') setPanelHidden(!hideUI);
+  else if(k === 'p' || k === 'P') exportPNG();
+  else if(k === 'c' || k === 'C') copyShare();
+  else if(k === 'e' || k === 'E') toggleHandles();
+  else if(k === 'l' || k === 'L') togglePresets();
+  else if(k === '0') doFit();
+  else if(k === '+' || k === '='){ commit(); zoomAt(cssW/2, cssH/2, 1.2); commit(); saveSoon(); }
+  else if(k === '-' || k === '_'){ commit(); zoomAt(cssW/2, cssH/2, 1/1.2); commit(); saveSoon(); }
+  else if(k === 'ArrowRight'){ e.preventDefault(); stepPreset(1); }
+  else if(k === 'ArrowLeft'){ e.preventDefault(); stepPreset(-1); }
   else if(k >= '1' && k <= '6'){
     var i = (+k) - 1;
     if(i < flame.xforms.length){ selX = i; syncTransformUI(); drawOverlay(); }
@@ -121,11 +138,6 @@ window.addEventListener('resize', function(){
    --------------------------------------------------------------------- */
 (function init(){
   var i, o;
-  var ps = $('selPreset');
-  o = document.createElement('option'); o.value = '-1'; o.textContent = 'Classic IFS presets…'; ps.appendChild(o);
-  for(i = 0; i < PRESETS.length; i++){
-    o = document.createElement('option'); o.value = String(i); o.textContent = PRESETS[i].name; ps.appendChild(o);
-  }
   var sel = $('selPal');
   o = document.createElement('option'); o.value = '-1'; o.textContent = 'Custom'; sel.appendChild(o);
   for(i = 0; i < PALETTES.length; i++){
@@ -137,12 +149,16 @@ window.addEventListener('resize', function(){
   buildVariationList();
 
   var restored = loadStored();
+  var shared = loadFromHash(true);
+  if(shared){ flame = shared; restored = true; }
   compile();
   allocate();
   if(!restored) autoFit(); else resetAccumulation();
 
   lastCommitted = snapshot();
   lastInput = performance.now();
+  if(window.innerWidth <= 700){ hideUI = true; document.body.classList.add('hideui'); }
+  showTab('look');
   syncUI();
   buildPaletteEditor();
   drawOverlay();
@@ -156,10 +172,15 @@ window.flameApp = {
   animate: function(on){ if(on !== anim.on) toggleAnimate(); },
   preset: applyPreset,
   library: function(){ return LIBRARY; },
-  applyLibrary: function(i){ applyLibrary(i); },
+  applyLibrary: function(i){ loadLib(i); },
   setRenderer: function(mode){ var s = $('selRend'); s.value = mode; s.dispatchEvent(new Event('change', {bubbles:true})); },
-  randomize: function(){ randomize(); syncUI(); buildPaletteEditor(); },
-  mutate: function(a){ mutateFlame(a); syncUI(); buildPaletteEditor(); },
+  randomize: function(){ randomize(); libCleared(); syncUI(); buildPaletteEditor(); },
+  mutate: function(a){ mutateFlame(a); libCleared(); syncUI(); buildPaletteEditor(); },
+  shareLink: shareLink,
+  loadLink: function(l){ var f = flameFromHash(l.slice(l.indexOf('#'))); loadFlameObject(f, true, 'Loaded the shared flame'); },
+  get curPreset(){ return curLib; },
+  get handles(){ return handlesOn(); },
+  get panelHidden(){ return hideUI; },
   probe: function(){ return probe(20000); },
   enterSaver: function(){ enterSaver(); syncUI(); },
   nextSaver: nextSaverFlame,
