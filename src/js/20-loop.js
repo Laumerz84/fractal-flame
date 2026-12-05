@@ -25,6 +25,7 @@ function frame(ms){
 
   if(gpuOn){
     if(!paused){
+      if(transOn) stepTransition(dt);
       if(animOn) stepAnimation(dt);
       gpuRender(dt);
       dirtyDisplay = false;
@@ -46,6 +47,10 @@ function frame(ms){
   } else {
     var t0 = performance.now(), did = 0;
     if(!paused){
+      if(transOn){
+        stepTransition(dt);
+        if(!animOn){ accWeight /= 0.9; if(accWeight > 1e18) renormalize(); }
+      }
       if(animOn) stepAnimation(dt);
       did = iterate(budgetPts);
       samplesSinceTone += budgetPts;
@@ -60,7 +65,7 @@ function frame(ms){
       settings.budget = Math.round(budgetPts/1000);
     }
 
-    var wantTone = dirtyDisplay || animOn || (fadeFrom !== null);
+    var wantTone = dirtyDisplay || animOn || transOn || (fadeFrom !== null);
     if(!wantTone && !paused){
       wantTone = (samplesSinceTone / Math.max(1, totalSamples) > 0.03) || (ms - lastTone > 500);
     }

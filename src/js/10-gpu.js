@@ -573,6 +573,7 @@ function gpuRender(dt){
   gpuReadDmax();
   gpuUploadFlame();
   if(animOn) gpuDecay(Math.max(0.5, Math.min(0.995, anim.trail)));
+  else if(transOn) gpuDecay(0.9);
   gpuIterate(gpuK);
   gpuReduce();
   if(gpuDmax <= 1) gpuReadDmax();   /* first frame after a reset: read now */
