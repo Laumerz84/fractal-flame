@@ -178,7 +178,7 @@ function frameFrom(f, an){
 }
 
 /* developer hook for curating flames from a test page */
-window.flameGen = {make: function(){ var f = JSON.parse(JSON.stringify(makeRandomFlame())); f._s = lastMake; return f; },
+window.flameGen = {make: function(o){ var f = JSON.parse(JSON.stringify(makeRandomFlame(o))); f._s = lastMake; return f; },
                    thumb: function(f, c){ renderThumb(normalizeFlame(f), c); },
                    analyze: function(f){ var g = normalizeFlame(f); return analyzeFlame(g); },
                    show: function(f, secs){ var g = normalizeFlame(f); if(!f.view) fitQuiet(g); switchFlame(g, secs === undefined ? 0 : secs); syncUI(); }};

@@ -136,9 +136,10 @@ function randomXformVars(x, warpy){
   for(k = 0; k < picks.length; k++) x.v[picks[k]] /= tot;
 }
 
-function randomCandidate(){
+function randomCandidate(opt){
+  opt = opt || {};
   var NPICK = [2,3,3,3,4,4,5];
-  var sym = Math.random() < 0.42 ? [2,3,3,4,5,5,6,6,7,8][(Math.random()*10)|0] : 0;
+  var sym = opt.sym !== undefined ? opt.sym : (Math.random() < 0.42 ? [2,3,3,4,5,5,6,6,7,8][(Math.random()*10)|0] : 0);
   var n = NPICK[(Math.random()*NPICK.length) | 0];
   if(sym && n > 4) n = 4;
   var dim = 1.45 + Math.random()*0.62;
@@ -187,10 +188,10 @@ function randomCandidate(){
    histograms (analyzeFlame), so nothing live is touched: sparse dust and
    low-contrast haze are rejected, exposure is set, the camera framed. */
 var lastMake = null;
-function makeRandomFlame(){
+function makeRandomFlame(opt){
   var best = null, bestAn = null, bestPen = 1e9, i, t0 = performance.now();
   for(i = 0; i < 60; i++){
-    var cand = randomCandidate();
+    var cand = randomCandidate(opt);
     var an = analyzeFlame(cand);
     if(!an) continue;
     var pen = (an.lit < 0.27 ? (0.27 - an.lit) * 30 : (an.lit > 0.62 ? (an.lit - 0.62) * 30 : 0)) +
