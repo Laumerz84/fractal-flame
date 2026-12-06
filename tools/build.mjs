@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const rd = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const rd = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const jsDir = path.join(root, 'src/js');
 const js = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort().map((f) => rd('src/js/' + f)).join('');
 const out = rd('src/template.html')
