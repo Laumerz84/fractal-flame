@@ -70,8 +70,6 @@ out.runs.push(await measure('still'));
 await page.evaluate(() => window.flameApp.animate(true));
 await page.waitForTimeout(1500);
 out.runs.push(await measure('animated'));
-const g = await page.evaluate(() => (window.flameApp.benchGPU ? window.flameApp.benchGPU(30, 4) : null));
-if (g) out.gpuRaw = g;
 out.errors = errors;
 await browser.close();
 
@@ -79,7 +77,6 @@ const f = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).t
 console.log(`${path.basename(path.dirname(file))}/${path.basename(file)}  renderer=${renderer}  ${width}x${height}${out.uncapped ? '  (frame limit off)' : ''}`);
 for (const r of out.runs)
   console.log(`  ${r.label.padEnd(9)} ${r.fps.toFixed(1).padStart(6)} fps  ${r.msMean.toFixed(1).padStart(6)} ms/frame (p95 ${r.msP95.toFixed(1)})  ${f(r.itersPerSec).padStart(7)} iterations/s  buffer ${r.buffer}  gpu=${r.gpu}`);
-if (g) console.log(`  raw GPU   ${g.msPerFrame.toFixed(2)} ms per 4-round frame, ${f(g.samplesPerSec)} iterations/s`);
 if (errors.length) console.log('  PAGE ERRORS:', errors);
 const jf = opt('json', '');
 if (jf) { fs.mkdirSync(path.dirname(path.resolve(jf)), { recursive: true }); fs.writeFileSync(jf, JSON.stringify(out, null, 1)); }
