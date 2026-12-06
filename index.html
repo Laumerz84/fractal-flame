@@ -576,7 +576,25 @@ var PALETTES = [
   {name:'Ultraviolet',  s:[[0,'#000000'],[.3,'#2a0057'],[.55,'#7c1cc4'],[.75,'#d64bff'],[.9,'#ff9df0'],[1,'#ffffff']]},
   {name:'Forest Floor', s:[[0,'#080d05'],[.28,'#1e3a12'],[.5,'#4f7524'],[.7,'#a2a534'],[.88,'#dfae4c'],[1,'#f6e2a8']]},
   {name:'Ice Nine',     s:[[0,'#f4fbff'],[.28,'#9fd8f2'],[.55,'#3d84c6'],[.8,'#123a72'],[1,'#030a1a']]},
-  {name:'Magma',        s:[[0,'#000004'],[.25,'#3b0f70'],[.5,'#8c2981'],[.72,'#de4968'],[.88,'#fe9f6d'],[1,'#fcfdbf']]}
+  {name:'Magma',        s:[[0,'#000004'],[.25,'#3b0f70'],[.5,'#8c2981'],[.72,'#de4968'],[.88,'#fe9f6d'],[1,'#fcfdbf']]},
+  /* v2 palettes: appended after the originals so saved palIndex values keep their meaning */
+  {name:'Nebula',        s:[[0,'#05010f'],[.25,'#2a0a5e'],[.45,'#7a1fa2'],[.65,'#ff4f9a'],[.82,'#ffb36b'],[1,'#fff4e0']]},
+  {name:'Glacier',       s:[[0,'#020b14'],[.25,'#0b3a5c'],[.5,'#2a8bb8'],[.75,'#8fe3f0'],[1,'#f4ffff']]},
+  {name:'Solar Flare',   s:[[0,'#0a0200'],[.2,'#6b0f00'],[.42,'#e03a00'],[.62,'#ff9a00'],[.82,'#ffe14a'],[1,'#fffbe6']]},
+  {name:'Jade Dragon',   s:[[0,'#01120d'],[.28,'#06513f'],[.5,'#10a67a'],[.72,'#7bf0b4'],[.9,'#f4ffd6'],[1,'#ffffff']]},
+  {name:'Rose Quartz',   s:[[0,'#14040e'],[.3,'#6b1a46'],[.52,'#d04f8d'],[.74,'#ff9fc4'],[1,'#fff0f4']]},
+  {name:'Peacock',       s:[[0,'#020a1a'],[.22,'#0a3d8f'],[.42,'#0fa3a3'],[.6,'#3ee07c'],[.8,'#e8d44a'],[1,'#ff7b3a']]},
+  {name:'Cosmic Dust',   s:[[0,'#070512'],[.25,'#2c1b52'],[.45,'#5a4aa8'],[.65,'#d77bd0'],[.85,'#ffc9a0'],[1,'#fffaf0']]},
+  {name:'Toxic Glow',    s:[[0,'#020a02'],[.25,'#0c3a0a'],[.45,'#2ec41a'],[.65,'#b8ff2a'],[.85,'#fffa7a'],[1,'#ffffff']]},
+  {name:'Opal',          s:[[0,'#0a0a14'],[.2,'#3f4a8a'],[.38,'#6fb3d9'],[.52,'#c8f0e0'],[.7,'#f7c6e8'],[.86,'#a58cf0'],[1,'#e8f6ff']]},
+  {name:'Lava Lamp',     s:[[0,'#1a0006'],[.25,'#8a0a3a'],[.45,'#e8283f'],[.65,'#ff7a2a'],[.85,'#ffd23a'],[1,'#fff6c0']]},
+  {name:'Midnight Gold', s:[[0,'#02030a'],[.3,'#0b1a4a'],[.5,'#1f3f8f'],[.75,'#c9a14a'],[1,'#fff0b8']]},
+  {name:'Cherry Blossom',s:[[0,'#0f0610'],[.25,'#4a1a4f'],[.45,'#a8467f'],[.65,'#f48fb1'],[.85,'#ffd9e0'],[1,'#ffffff']]},
+  {name:'Tidal',         s:[[0,'#00070d'],[.25,'#033a5a'],[.45,'#087e8b'],[.65,'#5ad1b0'],[.85,'#f4f1c0'],[1,'#ff8f6b']]},
+  {name:'Prism Shift',   s:[[0,'#0b0420'],[.2,'#4d1fb0'],[.4,'#1f7fe0'],[.6,'#1fe0b0'],[.8,'#f0e050'],[1,'#ff4f6a']]},
+  {name:'Ashes & Embers',s:[[0,'#080808'],[.3,'#3a1a12'],[.5,'#9a3a14'],[.7,'#f08a30'],[.88,'#ffe6c0'],[1,'#ffffff']]},
+  {name:'Orchid Night',  s:[[0,'#06020c'],[.28,'#3a0f6e'],[.5,'#9b3fd0'],[.7,'#ff6fd8'],[.88,'#ffd0f4'],[1,'#ffffff']]},
+  {name:'Citrus Grove',  s:[[0,'#050a02'],[.25,'#1f4a0c'],[.45,'#6fb320'],[.65,'#d8e83a'],[.82,'#ffb02e'],[1,'#fff2c2']]}
 ];
 
 function hex2rgb(h){
@@ -679,6 +697,7 @@ function applyPreset(i){
   var pr = PRESETS[i], k;
   if(!pr) return;
   commit();
+  var from = capturePose();
   var f = defaultFlame();
   f.xforms = [];
   for(k = 0; k < pr.x.length; k++){
@@ -697,10 +716,8 @@ function applyPreset(i){
   f.palStops = paletteStops(pr.pal);
   f.palOffset = 0;
   f.palReverse = false;
-  flame = f;
-  selX = 0; selStop = 0;
-  compile();
-  autoFit();
+  fitQuiet(f);
+  switchFlame(f, undefined, from);
   syncUI();
   buildPaletteEditor();
   commit();
@@ -771,6 +788,20 @@ function sampleStops(s, t){
   var f = dp < 1e-9 ? 0 : (t - a.p) / dp;
   return [a.c[0]+(b.c[0]-a.c[0])*f, a.c[1]+(b.c[1]-a.c[1])*f, a.c[2]+(b.c[2]-a.c[2])*f];
 }
+/* the palette table of flame f without any animated offset: 256 RGB triples */
+var palFrom = null, palMix = 1;
+function lutOf(f, out){
+  var s = f.palStops.slice(), i, t, c;
+  s.sort(function(a,b){ return a.p - b.p; });
+  if(s.length < 2) s = [{p:0,c:[0,0,0]},{p:1,c:[1,1,1]}];
+  for(i = 0; i < 256; i++){
+    t = i / 255 + f.palOffset; t -= Math.floor(t);
+    if(f.palReverse) t = 1 - t;
+    c = sampleStops(s, t);
+    out[i*3] = c[0]; out[i*3+1] = c[1]; out[i*3+2] = c[2];
+  }
+  return out;
+}
 function buildPaletteLUT(){
   var s = sortedStops(), i, t, c;
   for(i = 0; i < 256; i++){
@@ -779,6 +810,18 @@ function buildPaletteLUT(){
     if(flame.palReverse) t = 1 - t;
     c = sampleStops(s, t);
     palR[i] = c[0]; palG[i] = c[1]; palB[i] = c[2];
+  }
+  if(palFrom && palMix < 1){
+    /* morphing: blend from the outgoing flame's table, shifted by the same
+       palette animation offset (the table period is 255 entries) */
+    var m = palMix, im = 1 - m, pos, i0, fr, i1;
+    for(i = 0; i < 256; i++){
+      pos = (i + palAnimOff * 255) % 255;
+      i0 = pos | 0; fr = pos - i0; i1 = i0 + 1;
+      palR[i] = (palFrom[i0*3]  *(1-fr) + palFrom[i1*3]  *fr) * im + palR[i] * m;
+      palG[i] = (palFrom[i0*3+1]*(1-fr) + palFrom[i1*3+1]*fr) * im + palG[i] * m;
+      palB[i] = (palFrom[i0*3+2]*(1-fr) + palFrom[i1*3+2]*fr) * im + palB[i] * m;
+    }
   }
   /* keep the GPU's copy in step here rather than at each call site -
      a preset or a compile() rebuilds the LUT without going through
@@ -1333,6 +1376,270 @@ function toneMapTo(H, R, G, B, w, h, out, transparent){
     }
   }
 }
+/* =====================================================================
+   MORPHING between flames
+   A morph blends two "poses" (everything a flame looks like) and writes
+   the in-between pose into the compiled arrays every frame.  `flame`
+   itself is already the TARGET and stays a valid flame throughout: the
+   look fields and the view are borrowed (written with the in-between
+   values, hidden from JSON by a toJSON that substitutes the target's),
+   and are put back exactly when the morph ends.
+   ===================================================================== */
+var transOn = false;
+var trans = null;
+var DEFAULT_MORPH = 1.6;
+var TONE_KEYS = ['gamma', 'brightness', 'vibrancy', 'sparse', 'bloom', 'bloomRadius',
+                 'saturation', 'highlights', 'estimator', 'vignette'];
+
+function smootherstep(t){ t = t < 0 ? 0 : (t > 1 ? 1 : t); return t*t*t*(t*(t*6 - 15) + 10); }
+function lerp(a, b, t){ return a + (b - a) * t; }
+function wrapPi(a){ a = (a + PI) % TAU; if(a < 0) a += TAU; return a - PI; }
+function finite(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
+
+/* affine map -> [rotation, scale x, shear, scale y, tx, ty]:
+   M = R(rot) * [[sx, k], [0, sy]], so a morph turns shapes instead of
+   shrinking them through zero the way a plain coefficient blend does */
+function decomp(co){
+  var a = co[0], b = co[1], d = co[3], e = co[4];
+  var sx = Math.sqrt(a*a + d*d);
+  var th = sx > 1e-9 ? Math.atan2(d, a) : 0;
+  var c = Math.cos(th), s = Math.sin(th);
+  return [th, sx, c*b + s*e, -s*b + c*e, co[2], co[5]];
+}
+function geo(a, b, t){
+  if(a * b > 1e-12) return (a < 0 ? -1 : 1) * Math.exp(lerp(Math.log(Math.abs(a)), Math.log(Math.abs(b)), t));
+  return lerp(a, b, t);
+}
+function pairPose(da, db, t, out){
+  var th = da[0] + wrapPi(db[0] - da[0]) * t;
+  var sx = geo(da[1], db[1], t), sy = geo(da[3], db[3], t), k = lerp(da[2], db[2], t);
+  var c = Math.cos(th), s = Math.sin(th);
+  out[0] = finite(c*sx, 0);      out[3] = finite(s*sx, 0);
+  out[1] = finite(c*k - s*sy, 0); out[4] = finite(s*k + c*sy, 0);
+  out[2] = finite(lerp(da[4], db[4], t), 0);
+  out[5] = finite(lerp(da[5], db[5], t), 0);
+}
+
+function linearVars(){ var v = zeroVars(); v[0] = 1; return v; }   /* VARS[0] is linear */
+
+/* everything a flame looks like, copied out of flame object f */
+function poseOfFlame(f){
+  var xs = [], i, tot = 0, p = {x: [], tone: {}, view: {}};
+  for(i = 0; i < f.xforms.length; i++) if(f.xforms[i].enabled && f.xforms[i].weight > 0) xs.push(f.xforms[i]);
+  if(!xs.length) xs = f.xforms.slice(0, 1);
+  for(i = 0; i < xs.length; i++) tot += xs[i].weight;
+  if(tot <= 0) tot = 1;
+  for(i = 0; i < xs.length; i++)
+    p.x.push({co: xs[i].co.slice(), w: xs[i].weight / tot, col: xs[i].color, v: xs[i].v.slice()});
+  p.finOn = !!f.finalEnabled;
+  p.fin = p.finOn ? {co: f.final.co.slice(), w: 1, col: f.final.color, v: f.final.v.slice()}
+                  : {co: [1,0,0,0,1,0], w: 1, col: 0.5, v: linearVars()};
+  for(i = 0; i < TONE_KEYS.length; i++) p.tone[TONE_KEYS[i]] = f[TONE_KEYS[i]];
+  p.bg = f.background.slice();
+  p.view = {cx: f.view.cx, cy: f.view.cy, zoom: f.view.zoom, rot: f.view.rot};
+  p.lut = lutOf(f, new Float32Array(768));
+  return p;
+}
+
+/* what is on screen now, without any animated motion: the stored flame, or
+   the in-between pose while a morph is running */
+function capturePose(){
+  if(transOn && trans && flame === trans.flame){
+    var c = trans.cur, p = {x: [], tone: {}, view: {}}, i;
+    for(i = 0; i < c.x.length; i++)
+      p.x.push({co: c.x[i].co.slice(), w: c.x[i].w, col: c.x[i].col, v: c.x[i].v.slice()});
+    p.finOn = trans.finOn;
+    p.fin = {co: c.fin.co.slice(), w: 1, col: c.fin.col, v: c.fin.v.slice()};
+    for(i = 0; i < TONE_KEYS.length; i++) p.tone[TONE_KEYS[i]] = flame[TONE_KEYS[i]];
+    p.bg = flame.background.slice();
+    p.view = {cx: flame.view.cx, cy: flame.view.cy, zoom: flame.view.zoom, rot: flame.view.rot};
+    var tl = lutOf(flame, new Float32Array(768)), m = palMix;
+    p.lut = new Float32Array(768);
+    for(i = 0; i < 768; i++) p.lut[i] = palFrom ? palFrom[i] * (1 - m) + tl[i] * m : tl[i];
+    return p;
+  }
+  return poseOfFlame(flame);
+}
+
+function xfCost(a, b){
+  var s = 0, k;
+  for(k = 0; k < 6; k++) s += Math.abs(a.co[k] - b.co[k]);
+  return s + 0.6 * Math.abs(a.col - b.col) + 0.3 * Math.abs(a.w - b.w);
+}
+function copyXf(x, w){ return {co: x.co.slice(), w: w, col: x.col, v: x.v.slice()}; }
+
+function endTransitionState(){
+  if(trans && trans.flame && trans.flame.toJSON){ try{ delete trans.flame.toJSON; }catch(e){} }
+  transOn = false; trans = null; palFrom = null; palMix = 1;
+}
+
+/* Replace the live flame with f (normalized), morphing from `from` (a pose;
+   default: what is on screen now) over `seconds` (default 1.6; 0 = cut). */
+function switchFlame(f, seconds, from){
+  seconds = (seconds === undefined || seconds === null) ? DEFAULT_MORPH : seconds;
+  if(!from) from = capturePose();
+  endTransitionState();
+  flame = f;
+  selX = 0; selStop = 0;
+  if(seconds <= 0.001 || !ca){
+    compile();
+    resetAccumulation();
+    return;
+  }
+  var to = poseOfFlame(f), i, j, k, o;
+  var nA = from.x.length, nB = to.x.length, N = Math.max(nA, nB);
+
+  /* pair the transforms by similarity; the shorter side gets zero-weight
+     copies of the leftovers, which then fade in (or out) in place */
+  var cand = [];
+  for(i = 0; i < nA; i++) for(j = 0; j < nB; j++) cand.push([xfCost(from.x[i], to.x[j]), i, j]);
+  cand.sort(function(a, b){ return a[0] - b[0]; });
+  var usedA = [], usedB = [], A = [], B = [], tgtSlot = [];
+  for(k = 0; k < cand.length; k++){
+    i = cand[k][1]; j = cand[k][2];
+    if(usedA[i] || usedB[j]) continue;
+    usedA[i] = usedB[j] = true;
+    A.push(from.x[i]); B.push(to.x[j]); tgtSlot.push(j);
+  }
+  for(i = 0; i < nA; i++) if(!usedA[i]){ A.push(from.x[i]); B.push(copyXf(from.x[i], 0)); tgtSlot.push(-1); }
+  for(j = 0; j < nB; j++) if(!usedB[j]){ A.push(copyXf(to.x[j], 0)); B.push(to.x[j]); tgtSlot.push(j); }
+
+  var tg = cloneFlame(f);
+  var finOn = from.finOn || to.finOn;
+  var tr = {
+    t: 0, dur: seconds, flame: f, tg: tg, N: N, finOn: finOn,
+    A: A, B: B, dA: [], dB: [], fA: from.fin, fB: to.fin,
+    dFA: decomp(from.fin.co), dFB: decomp(to.fin.co),
+    from: from, to: to,
+    cur: {x: [], fin: {co: [1,0,0,0,1,0], col: 0.5, v: zeroVars()}}
+  };
+  for(i = 0; i < N; i++){
+    tr.dA.push(decomp(A[i].co)); tr.dB.push(decomp(B[i].co));
+    tr.cur.x.push({co: [1,0,0,0,1,0], w: 0, col: 0, v: zeroVars()});
+  }
+
+  /* hidden target for JSON: look fields, view and final.co are borrowed during the morph */
+  Object.defineProperty(f, 'toJSON', {configurable: true, writable: true, enumerable: false, value: function(){
+    var o = {}, key, n;
+    for(key in this) o[key] = this[key];
+    for(n = 0; n < TONE_KEYS.length; n++) o[TONE_KEYS[n]] = tg[TONE_KEYS[n]];
+    o.background = tg.background.slice();
+    o.view = {cx: tg.view.cx, cy: tg.view.cy, zoom: tg.view.zoom, rot: tg.view.rot};
+    o.final = {enabled: this.final.enabled, weight: this.final.weight, color: this.final.color,
+               co: tg.final.co.slice(), v: this.final.v.slice()};
+    return o;
+  }});
+
+  /* the target compiled the ordinary way (sets every shared array), then
+     the structure is widened to cover both flames */
+  palFrom = from.lut; palMix = 0;
+  compile();
+
+  nxf = N;
+  ca = new Float64Array(N * 6);
+  cdf = new Float64Array(N);
+  xcol = new Float64Array(N);
+  var ids = [], slots = [], starts = [0], nth = [], any, need;
+  var lists = [];
+  for(i = 0; i < N; i++) lists.push([A[i].v, B[i].v]);
+  if(finOn) lists.push([from.fin.v, to.fin.v]);
+  for(i = 0; i < lists.length; i++){
+    any = false; need = 0;
+    for(k = 0; k < NV; k++){
+      if(lists[i][0][k] !== 0 || lists[i][1][k] !== 0){
+        ids.push(VARS[k].id); slots.push(k); any = true;
+        if(VNEEDTH[k]) need = 1;
+      }
+    }
+    if(!any){ ids.push(0); slots.push(0); }
+    starts.push(ids.length); nth.push(need);
+  }
+  vId = new Int32Array(ids);
+  vSlot = new Int32Array(slots);
+  vW = new Float64Array(ids.length);
+  vW0 = new Float64Array(ids.length);
+  vStart = new Int32Array(starts);
+  needTh = new Uint8Array(nth);
+  finalOn = finOn;
+  if(finOn){ fVs = starts[N]; fVe = starts[N+1]; fNeedTh = nth[N]; fCo = new Float64Array(6); }
+  compiledXs = tr.cur.x;
+  animSlot = [];
+  for(i = 0; i < f.xforms.length; i++) animSlot[i] = -1;
+  var tx = activeXforms();
+  for(k = 0; k < tgtSlot.length; k++){
+    if(tgtSlot[k] < 0) continue;
+    var fi = f.xforms.indexOf(tx[tgtSlot[k]]);
+    if(fi >= 0) animSlot[fi] = k;
+  }
+  tr.ca = ca;
+  trans = tr;
+  transOn = true;
+  transPose(0);
+}
+
+/* write the in-between pose for eased position e in [0,1] */
+function transPose(e){
+  var tr = trans, f = tr.flame, cur = tr.cur, i, k, n, tot = 0, run;
+  for(i = 0; i < tr.N; i++){
+    var a = tr.A[i], b = tr.B[i], c = cur.x[i];
+    pairPose(tr.dA[i], tr.dB[i], e, c.co);
+    c.w = lerp(a.w, b.w, e); tot += c.w;
+    c.col = lerp(a.col, b.col, e);
+    for(k = 0; k < NV; k++) c.v[k] = lerp(a.v[k], b.v[k], e);
+  }
+  if(tot <= 0) tot = 1;
+  run = 0;
+  for(i = 0; i < tr.N; i++){
+    run += cur.x[i].w / tot; cdf[i] = run; xcol[i] = cur.x[i].col;
+    for(k = vStart[i]; k < vStart[i+1]; k++) vW0[k] = cur.x[i].v[vSlot[k]];
+  }
+  cdf[tr.N - 1] = 1;
+  if(tr.finOn){
+    pairPose(tr.dFA, tr.dFB, e, cur.fin.co);
+    cur.fin.col = lerp(tr.fA.col, tr.fB.col, e);
+    for(k = 0; k < NV; k++) cur.fin.v[k] = lerp(tr.fA.v[k], tr.fB.v[k], e);
+    for(k = 0; k < 6; k++) f.final.co[k] = cur.fin.co[k];
+    for(k = vStart[tr.N]; k < vStart[tr.N+1]; k++) vW0[k] = cur.fin.v[vSlot[k]];
+  }
+  var ta = tr.from.tone, tb = tr.to.tone;
+  for(n = 0; n < TONE_KEYS.length; n++) f[TONE_KEYS[n]] = lerp(ta[TONE_KEYS[n]], tb[TONE_KEYS[n]], e);
+  for(k = 0; k < 3; k++) f.background[k] = lerp(tr.from.bg[k], tr.to.bg[k], e);
+  var va = tr.from.view, vb = tr.to.view;
+  f.view.cx = lerp(va.cx, vb.cx, e); f.view.cy = lerp(va.cy, vb.cy, e);
+  f.view.zoom = Math.exp(lerp(Math.log(Math.max(1e-4, va.zoom)), Math.log(Math.max(1e-4, vb.zoom)), e));
+  f.view.rot = va.rot + wrapPi(vb.rot - va.rot) * e;
+  palMix = e;
+  if(!animOn) applyCoefs();      /* an animated flame gets this from stepAnimation, right after */
+  updateView();
+  buildPaletteLUT();
+}
+
+function finishTransition(hard){
+  if(!trans) { transOn = false; return; }
+  var f = trans.flame, tg = trans.tg, n, k;
+  if(flame === f){
+    for(n = 0; n < TONE_KEYS.length; n++) f[TONE_KEYS[n]] = tg[TONE_KEYS[n]];
+    for(k = 0; k < 3; k++) f.background[k] = tg.background[k];
+    f.view.cx = tg.view.cx; f.view.cy = tg.view.cy; f.view.zoom = tg.view.zoom; f.view.rot = tg.view.rot;
+    for(k = 0; k < 6; k++) f.final.co[k] = tg.final.co[k];
+  }
+  endTransitionState();
+  if(flame === f){
+    compile();
+    updateView();
+    /* the decaying trail already shows the target pose, so the image keeps
+       refining from it instead of restarting from noise */
+    if(hard) resetAccumulation(); else dirtyDisplay = true;
+  }
+}
+
+function stepTransition(dt){
+  if(!transOn || !trans) return;
+  if(flame !== trans.flame || ca !== trans.ca){ finishTransition(false); return; }   /* something else recompiled */
+  trans.t += dt / trans.dur;
+  if(trans.t >= 1){ finishTransition(false); return; }
+  transPose(smootherstep(trans.t));
+}
 
 /* ---------------------------------------------------------------------
    PROBING THE ATTRACTOR
@@ -1450,64 +1757,106 @@ function randomAffine(n, dim){
            s1*Math.sin(ang), s2*Math.sin(ang2), (Math.random()*2-1)*tr ];
 }
 
-function randomCandidate(){
-  var NPICK = [2,3,3,3,4,4];
+/* Variations that fold space back on itself and so build structure, versus
+   the plain ones that only move things around. */
+var WARP_IDS = [3, 3, 8, 9, 13, 13, 6, 7, 10, 12, 19, 2, 28];
+var CALM_IDS = [0, 0, 4, 5, 11, 18, 20, 1];
+/* the generator's own draw: the round ones (spherical, eyefish, bubble) make smooth discs when they dominate */
+var GEN_IDS = [0,0, 1, 2,2, 3,3,3, 4,4, 5,5, 6,6,6, 7,7, 8,8,8, 9,9,9, 10,10, 11,11, 12,12, 13,13,13, 18, 19,19, 20, 27, 28];
+var GEN_VPICK = [];
+(function(){ var i; for(i = 0; i < GEN_IDS.length; i++) GEN_VPICK.push(varIndexById(GEN_IDS[i])); })();
+
+function randomXformVars(x, warpy){
+  var nv = 1 + (Math.random()*3 | 0), picks = [], tot = 0, k, vidx;
+  if(warpy){ picks.push(varIndexById(WARP_IDS[(Math.random()*WARP_IDS.length)|0])); }
+  for(k = 0; k < nv; k++){
+    vidx = Math.random() < 0.7 ? GEN_VPICK[(Math.random()*GEN_VPICK.length)|0]
+                                : varIndexById(CALM_IDS[(Math.random()*CALM_IDS.length)|0]);
+    if(picks.indexOf(vidx) < 0) picks.push(vidx);
+  }
+  for(k = 0; k < picks.length; k++){ var w = 0.2 + Math.random(); x.v[picks[k]] = w; tot += w; }
+  for(k = 0; k < picks.length; k++) x.v[picks[k]] /= tot;
+}
+
+function randomCandidate(opt){
+  opt = opt || {};
+  var NPICK = [2,3,3,3,4,4,5];
+  var sym = opt.sym !== undefined ? opt.sym : (Math.random() < 0.42 ? [2,3,3,4,5,5,6,6,7,8][(Math.random()*10)|0] : 0);
   var n = NPICK[(Math.random()*NPICK.length) | 0];
+  if(sym && n > 4) n = 4;
   var dim = 1.45 + Math.random()*0.62;
-  var f = defaultFlame(), i, k;
+  var f = defaultFlame(), i, k, wsum = 0;
   f.xforms = [];
+  var warpAt = (Math.random()*n) | 0;
   for(i = 0; i < n; i++){
     var x = mkXform(randomAffine(n, dim), {}, 0.25 + Math.random()*0.95,
                     (i/n + Math.random()*0.16) % 1);
-    var nv = 1 + (Math.random()*3 | 0);         /* 1 to 3 active variations */
-    var picks = [], tot = 0;
-    for(k = 0; k < nv; k++){
-      var vidx = VPICK[(Math.random()*VPICK.length) | 0];
-      if(picks.indexOf(vidx) < 0) picks.push(vidx);
-    }
-    for(k = 0; k < picks.length; k++){ var w = 0.2 + Math.random(); x.v[picks[k]] = w; tot += w; }
-    for(k = 0; k < picks.length; k++) x.v[picks[k]] /= tot;
+    randomXformVars(x, i === warpAt);
+    wsum += x.weight;
     f.xforms.push(x);
   }
-  f.finalEnabled = Math.random() < 0.22;
+  if(sym){
+    /* a pure turn by 1/sym of a circle, picked now and then, makes the whole
+       attractor repeat sym times around the origin */
+    var a = TAU / sym;
+    f.xforms.push(mkXform([Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0], {0:1},
+                          wsum * (0.22 + Math.random()*0.35), Math.random()));
+    if(Math.random() < 0.18 && n <= 3)
+      f.xforms.push(mkXform([-1, 0, 0, 0, 1, 0], {0:1}, wsum * 0.3, Math.random()));
+  }
+  f.finalEnabled = Math.random() < 0.2;
   if(f.finalEnabled){
     var fx = mkXform([0.8+Math.random()*0.4, (Math.random()-0.5)*0.4, (Math.random()-0.5)*0.5,
                       (Math.random()-0.5)*0.4, 0.8+Math.random()*0.4, (Math.random()-0.5)*0.5], {}, 1, 0.5);
-    fx.v[VPICK[(Math.random()*VPICK.length)|0]] = 1;
+    fx.v[varIndexById([2,3,28,27,1,13][(Math.random()*6)|0])] = 1;
     f.final = fx;
   }
   f.palIndex = (Math.random()*PALETTES.length) | 0;
+  if(f.palIndex === 6 && Math.random() < 0.8) f.palIndex = 8 + ((Math.random()*PALETTES.length) | 0) % (PALETTES.length - 8);
   f.palStops = paletteStops(f.palIndex);
   f.palOffset = Math.random();
-  f.palReverse = Math.random() < 0.5;
-  f.vibrancy = 0.42 + Math.random()*0.55;
+  f.palReverse = Math.random() < 0.4;
+  f.vibrancy = 0.5 + Math.random()*0.5;
   f.sparse = flame.sparse;
-  f.gamma = 1.8 + Math.random()*1.5;
-  f.brightness = 1.15 + Math.random()*1.15;
+  f.gamma = 1.9 + Math.random()*0.8;
+  f.brightness = 1.2 + Math.random()*1.0;
+  f.bloom = 0.25 + Math.random()*0.5;
   f.background = flame.background.slice();
   f.view = {cx:0, cy:0, zoom:0.42, rot:0};
   return f;
 }
 
-function randomize(){
-  var keep = flame, best = null, bestScore = -1, i, p;
-  for(i = 0; i < 26; i++){
-    var cand = randomCandidate();
-    flame = cand;
-    compile();
-    p = probe(12000);
-    if(p.ok){ best = cand; bestScore = 1e9; fitTo(p); break; }
-    var score = p.cells > 3850 ? (4096 - p.cells) : p.cells;
-    if(score > bestScore){ bestScore = score; best = cand; }
+/* The best of up to ~60 random candidates, judged on private small
+   histograms (analyzeFlame), so nothing live is touched: sparse dust and
+   low-contrast haze are rejected, exposure is set, the camera framed. */
+var lastMake = null;
+function makeRandomFlame(opt){
+  var best = null, bestAn = null, bestPen = 1e9, i, t0 = performance.now();
+  for(i = 0; i < 60; i++){
+    var cand = randomCandidate(opt);
+    var an = analyzeFlame(cand);
+    if(!an) continue;
+    var pen = (an.lit < 0.27 ? (0.27 - an.lit) * 30 : (an.lit > 0.62 ? (an.lit - 0.62) * 30 : 0)) +
+              (an.am < 0.58 ? (0.58 - an.am) * 30 : 0) + (an.fill > 1.1 ? (an.fill - 1.1) * 25 : 0);
+    if(pen < bestPen){ bestPen = pen; best = cand; bestAn = an; }
+    if(bestPen < 0.25) break;
+    if(performance.now() - t0 > 260 && best) break;
   }
-  flame = best || keep;
-  compile();
-  if(bestScore < 1e9){ var q = probe(20000); fitTo(q); }
-  resetAccumulation();
+  if(!best){ best = randomCandidate(); bestAn = analyzeFlame(best); }
+  if(bestAn){ autoExpose(best, 0.5, bestAn); frameFrom(best, bestAn); }
+  lastMake = {pen: bestPen, tries: i, ms: performance.now() - t0};
+  return best;
 }
 
-function mutateFlame(amount){
+function randomize(seconds){
+  var from = capturePose();
+  var f = makeRandomFlame();
+  switchFlame(f, seconds, from);
+}
+
+function mutateFlame(amount, seconds){
   amount = amount === undefined ? 1 : amount;
+  var from = capturePose();
   var f = cloneFlame(flame), i, k;
   for(i = 0; i < f.xforms.length; i++){
     var x = f.xforms[i];
@@ -1525,11 +1874,14 @@ function mutateFlame(amount){
   }
   if(Math.random() < 0.25) f.palOffset = (f.palOffset + gauss()*0.12 + 1) % 1;
   if(Math.random() < 0.12) f.vibrancy = Math.min(1, Math.max(0, f.vibrancy + gauss()*0.12));
+  var keepAnim = animOn;
+  animOn = false;
   flame = f;
   compile();
   var p = probe(16000);
   if(p.ok || p.cells > 60) fitTo(p);
-  resetAccumulation();
+  animOn = keepAnim;
+  switchFlame(f, seconds, from);
 }
 
 /* ---------------------------------------------------------------------
@@ -1602,10 +1954,9 @@ function pushUndo(state){
 }
 function commit(){ pushUndo(lastCommitted); }
 function applyState(s){
-  flame = JSON.parse(s);
+  var from = capturePose();
   lastCommitted = s;
-  compile();
-  resetAccumulation();
+  switchFlame(normalizeFlame(JSON.parse(s)), 0.5, from);
   syncUI();
   buildPaletteEditor();
   refreshUndoButtons();
@@ -1677,6 +2028,7 @@ function exitSaver(){
   saver = false;
   document.body.classList.remove('ssaver');
   fadeFrom = null;
+  if(transOn){ if(settings.saverKeep) finishTransition(false); else endTransitionState(); }
   if(settings.saverKeep){
     refreshAnimState();      /* bake the pose and adopt the saver's flame */
     commit();
@@ -1702,25 +2054,11 @@ function exitSaver(){
   drawOverlay();
 }
 function nextSaverFlame(){
-  if(gpuOn){
-    gpuCaptureFade();
-    fadeFrom = true;          /* a marker; the outgoing frame lives in a texture */
-  } else {
-    if(!imgBuf) return;
-    if(!fadeFrom || fadeFrom.length !== imgBuf.length) fadeFrom = new Uint8ClampedArray(imgBuf.length);
-    fadeFrom.set(imgBuf);
-  }
-  bakeAnimation();
-  if(settings.saverMutate && Math.random() < 0.72) mutateFlame(1.35); else randomize();
-  animPhase = 0;
-  accWeight = 1;
-  resetAccumulation();
-  /* give the incoming flame a head start so the fade is between two
-     images rather than between an image and a cloud of noise */
-  if(gpuOn){ gpuUploadFlame(); gpuIterate(10); gpuReduce(); gpuReadDmax(); gpuToneMap(); }
-  else iterate(Math.min(2200000, histW*histH*3));
-  fadeT = 0;
-  fadeDur = Math.max(0.3, settings.fade);
+  /* a morph from the flame on screen to the next one: no cross-fade needed,
+     and the animation keeps its phase, so nothing jumps */
+  var secs = Math.max(0.3, settings.fade);
+  fadeFrom = null;
+  if(settings.saverMutate && Math.random() < 0.72) mutateFlame(1.35, secs); else randomize(secs);
   lastNewFlame = performance.now();
 }
 function stepAnimation(dt){
@@ -1752,18 +2090,61 @@ function refreshAnimState(){
   allocate();
 }
 
-/* =====================================================================
-   V2 CONTRACT STUBS  (docs/v2-contract.md)
-   Working placeholders so every part of the page can be built and tested
-   on its own.  The motion/content work replaces these bodies; the names
-   and signatures stay.
-   ===================================================================== */
-/* The preset library: [{name:String, group:String, flame:Object}].
-   flame is a complete flame object (what Export produces); it is passed
-   through normalizeFlame before use.  A flame without a view is auto-fitted. */
+/* Load library entry i the way a user action would: undo step, morph,
+   auto-fit when the entry has no view, UI refresh, save, toast. */
+function applyLibrary(i){
+  var e = LIBRARY[i];
+  if(!e) return;
+  commit();
+  var from = capturePose();
+  var f = normalizeFlame(cloneFlame(e.flame));
+  if(!e.flame.view) fitQuiet(f);
+  switchFlame(f, undefined, from);
+  syncUI();
+  buildPaletteEditor();
+  commit();
+  saveSoon();
+  toast(e.name);
+}
+
+/* Fit f's camera to its attractor without touching the accumulation (the
+   compiled arrays are left describing f; callers follow with switchFlame). */
+function fitQuiet(f){
+  var keep = animOn;
+  animOn = false;
+  flame = f;
+  compile();
+  fitTo(probe(24000));
+  animOn = keep;
+}
+/* GENERATED by tools/gen-library.mjs from presets/ - edit presets/curated.json, not this file.
+   Compact flame form: {n:name, p:palette, po:offset, pv:reverse, x:[[a,b,c,d,e,f, weight, colour, {variationId:weight}]],
+   f:[a,b,c,d,e,f,{variationId:weight},colour] (final), t:[gamma, brightness, vibrancy, bloom, bloomRadius, saturation, estimator, vignette],
+   v:[cx, cy, zoom, rot], bg:[r,g,b]} */
+var LIB_CURATED = [{"n":"Cyan Triskele","p":2,"po":0.865,"x":[[0.443,-0.143,0.12,0.317,0.38,0.014,0.688,0,{"0":0.264,"18":0.736}],[-0.168,-0.465,0.841,0.453,-0.242,-0.458,0.327,0.33,{"4":0.414,"5":0.201,"13":0.385}],[-0.332,-0.472,-0.485,0.449,-0.208,-0.761,1.121,0.61,{"10":0.502,"11":0.498}],[-0.377,-0.006,0.07,-0.071,-0.395,-0.036,0.48,0.78,{"4":0.569,"18":0.431}],[-0.5,-0.866,0,0.866,-0.5,0,1.232,0.27,{"0":1}]],"t":[2.46,1.44,0.87,0.58,1,1.1,1,0.2],"v":[-0.001,-0.076,0.8511,0]},{"n":"Frost Feathers","p":2,"po":0.502,"x":[[0.168,-0.569,-0.644,0.465,0.14,-0.75,0.444,0.12,{"0":1}],[-0.247,-0.523,-0.813,0.401,-0.168,0.307,1.032,0.42,{"0":0.332,"13":0.668}],[-0.432,0.225,0.364,-0.378,-0.412,0.37,0.595,0.78,{"6":0.328,"7":0.317,"11":0.245,"18":0.11}],[-0.5,-0.866,0,0.866,-0.5,0,0.926,0.7,{"0":1}]],"t":[2.54,1.23,0.84,0.66,1,1.1,1,0.2],"v":[0.134,0.019,1.0059,0],"f":[0.976,-0.021,0.138,-0.145,1.086,0.101,{"28":1},0.5]},{"n":"Blue Whirl","p":13,"po":0.241,"x":[[0.36,0.199,-0.446,-0.254,0.514,-0.482,0.42,0.11,{"8":0.617,"27":0.383}],[0.233,-0.473,0.019,0.381,0.257,-0.846,1.088,0.34,{"0":0.222,"7":0.778}],[0.583,-0.119,-0.255,0.065,0.406,-0.778,1.122,0.65,{"3":0.633,"6":0.248,"12":0.12}],[-0.157,-0.568,-0.318,0.574,-0.08,-0.858,0.768,0.87,{"1":0.48,"19":0.52}],[0.309,-0.951,0,0.951,0.309,0,0.86,0.11,{"0":1}]],"t":[2.25,0.92,0.81,0.45,1,1.1,1,0.2],"v":[-0.117,-0.22,0.6777,0],"pv":1},{"n":"Glass Rose","p":9,"po":0.829,"x":[[-0.556,0.308,-0.225,-0.302,-0.417,-0.031,0.391,0.15,{"1":1}],[0.426,0.382,-0.022,-0.466,0.429,-0.644,0.433,0.39,{"7":0.214,"10":0.317,"20":0.469}],[0.408,0.414,0.539,-0.52,0.47,-0.469,1.09,0.7,{"4":0.276,"11":0.322,"28":0.402}],[0.309,-0.951,0,0.951,0.309,0,0.739,0.64,{"0":1}]],"t":[2.41,0.71,0.66,0.42,1,1.1,1,0.2],"v":[0.103,-0.024,1.017,0]},{"n":"Emerald Cage","p":8,"po":0.304,"x":[[0.566,-0.026,0.062,0.096,0.484,-0.318,0.688,0.12,{"5":0.583,"7":0.417}],[0.37,-0.129,0.476,0.089,0.445,0.423,0.825,0.38,{"4":0.39,"13":0.61}],[-0.554,0.064,-0.131,-0.144,-0.454,0.342,0.745,0.64,{"8":0.397,"11":0.448,"12":0.155}],[-0.539,-0.168,0.294,0.065,-0.575,-0.446,0.436,0.8,{"4":0.271,"7":0.37,"19":0.359}],[0.309,-0.951,0,0.951,0.309,0,1.35,0.07,{"0":1}]],"t":[2.25,0.89,0.88,0.54,1,1.1,1,0.2],"v":[0.001,-0.006,0.9922,0],"pv":1},{"n":"Star Lace","p":27,"po":0.537,"x":[[0.386,-0.307,-0.544,0.336,0.317,0.537,0.469,0.03,{"8":0.44,"20":0.095,"27":0.465}],[0.002,0.39,0.961,-0.406,-0.108,0.379,0.479,0.32,{"0":0.206,"9":0.378,"20":0.416}],[0.004,-0.497,-0.44,0.347,-0.036,0.891,0.486,0.63,{"3":0.243,"11":0.757}],[0.012,0.444,0.064,-0.503,-0.076,-0.283,0.485,0.83,{"5":0.5,"11":0.5}],[0.309,-0.951,0,0.951,0.309,0,0.501,0.5,{"0":1}]],"t":[2.27,1.25,0.53,0.69,1,1.1,1,0.2],"v":[-0.099,0.062,0.9306,0]},{"n":"Green Coral","p":12,"po":0.938,"x":[[-0.312,0.21,-0.856,-0.27,-0.28,-0.502,0.621,0.02,{"7":0.323,"11":0.378,"19":0.299}],[0.183,0.332,-0.664,-0.332,0.168,-0.821,0.927,0.4,{"0":0.288,"6":0.196,"11":0.517}],[0.512,-0.159,-0.678,0.046,0.506,0.376,0.572,0.59,{"2":0.128,"3":0.358,"4":0.514}],[0.017,-0.477,0.54,0.554,0.076,0.589,1.147,0.82,{"13":1}],[0.5,-0.866,0,0.866,0.5,0,1.154,0.24,{"0":1}]],"t":[2.62,1.61,0.58,0.51,1,1.1,1,0.2],"v":[0,-0.014,0.7326,0]},{"n":"Orchid Mandala","p":14,"po":0.947,"x":[[0.393,-0.315,0.776,0.256,0.527,0.419,1.165,0.02,{"0":0.519,"8":0.481}],[0.287,0.518,0.064,-0.387,0.382,-0.204,0.756,0.36,{"18":1}],[-0.261,0.612,0.139,-0.467,-0.244,0.247,0.88,0.73,{"7":1}],[0.5,-0.866,0,0.866,0.5,0,1.224,0.11,{"0":1}],[-1,0,0,0,1,0,0.84,0.95,{"0":1}]],"t":[2.69,1.62,0.82,0.41,1,1.1,1,0.2],"v":[0.01,-0.022,1.5286,0]},{"n":"Reef Orb","p":8,"po":0.559,"x":[[0.225,0.597,-0.82,-0.404,0.151,-0.339,0.867,0.02,{"18":1}],[0.028,0.497,0.047,-0.441,-0.09,0.384,1.091,0.34,{"0":0.319,"6":0.494,"18":0.187}],[-0.231,0.545,-0.906,-0.604,-0.269,0.518,0.952,0.71,{"1":0.308,"28":0.692}],[0.5,-0.866,0,0.866,0.5,0,1.47,0.38,{"0":1}]],"t":[2.37,1.08,0.53,0.58,1,1.1,1,0.2],"v":[-0.123,-0.068,0.947,0]},{"n":"Pearl Lattice","p":2,"po":0.625,"x":[[0.163,0.633,0.758,-0.475,0.33,-0.135,0.913,0.1,{"0":0.465,"8":0.189,"20":0.346}],[0.065,0.527,0.024,-0.583,0.143,-0.633,1.132,0.49,{"8":0.491,"11":0.509}],[0.24,0.39,0.533,-0.508,0.327,-0.277,0.404,0.7,{"5":0.443,"12":0.557}],[0.5,-0.866,0,0.866,0.5,0,1.21,0.85,{"0":1}],[-1,0,0,0,1,0,0.735,0.1,{"0":1}]],"t":[2.51,0.9,0.59,0.33,1,1.1,1,0.2],"v":[0.044,-0.124,1.0377,0],"pv":1},{"n":"Jade Cross","p":3,"po":0.954,"x":[[-0.439,-0.102,0.496,-0.029,-0.545,0.439,1.099,0,{"4":0.345,"12":0.496,"28":0.159}],[-0.063,-0.692,-0.571,0.662,-0.115,-0.726,0.342,0.41,{"5":0.494,"10":0.506}],[-0.453,-0.379,0.528,0.408,-0.377,-0.691,0.473,0.7,{"0":0.168,"12":0.223,"13":0.61}],[0,-1,0,1,0,0,0.633,0.51,{"0":1}],[-1,0,0,0,1,0,0.574,0.68,{"0":1}]],"t":[2.58,0.91,0.62,0.48,1,1.1,1,0.2],"v":[0.004,0.009,0.6953,0]},{"n":"Ember Bloom","p":1,"po":0.547,"x":[[-0.248,-0.264,0.863,0.398,-0.259,0.57,0.974,0.15,{"3":0.237,"6":0.763}],[0.328,0.328,-0.904,-0.339,0.203,-0.112,0.645,0.28,{"7":0.583,"9":0.417}],[0.326,0.305,0.582,-0.16,0.408,-0.646,1.12,0.64,{"5":0.374,"6":0.44,"9":0.186}],[-0.375,-0.357,0.675,0.264,-0.34,-0.207,0.991,0.83,{"3":0.416,"5":0.584}],[0.309,-0.951,0,0.951,0.309,0,1.637,0.25,{"0":1}]],"t":[2.47,1.33,0.62,0.47,1,1.1,1,0.2],"v":[0.269,-0.448,0.4929,0],"pv":1},{"n":"Copper Ribbons","p":0,"po":0.954,"x":[[0.456,0.299,0.399,-0.341,0.598,-0.127,0.425,0.06,{"5":1}],[0.349,-0.761,-0.419,0.62,0.375,0.71,1.073,0.63,{"12":0.456,"13":0.544}]],"t":[2.24,1.33,0.9,0.63,1,1.1,1,0.2],"v":[0.399,0.212,0.8409,0]},{"n":"Cyan Spiral","p":5,"po":0.18,"x":[[-0.434,0.069,0.322,-0.141,-0.472,-0.937,0.992,0.01,{"0":0.428,"7":0.212,"13":0.359}],[0.203,-0.488,0.623,0.511,0.307,0.77,1.104,0.32,{"0":0.377,"12":0.623}],[0.372,0.45,-0.527,-0.392,0.314,0.205,1.113,0.57,{"7":0.473,"8":0.243,"10":0.284}],[-0.403,0.036,0.904,-0.067,-0.396,-0.847,1.126,0.78,{"4":0.33,"11":0.35,"18":0.321}]],"t":[2.23,1.36,0.62,0.34,1,1.1,1,0.2],"v":[-0.174,-0.3,0.4622,0],"f":[0.938,0.059,0.125,0.099,1.177,-0.136,{"3":1},0.5]},{"n":"Golden Burst","p":1,"po":0.288,"x":[[-0.251,-0.354,-0.839,0.501,-0.159,0.856,0.298,0.15,{"8":0.597,"9":0.165,"18":0.238}],[-0.028,0.594,0.747,-0.485,-0.101,0.543,0.931,0.33,{"11":1}],[0.097,-0.444,0.504,0.592,0.102,-0.532,1.157,0.62,{"2":0.315,"5":0.685}],[-0.371,-0.401,-0.566,0.362,-0.244,0.908,0.356,0.79,{"5":1}],[-0.5,-0.866,0,0.866,-0.5,0,0.949,0.5,{"0":1}]],"t":[2.64,0.75,0.71,0.52,1,1.1,1,0.2],"v":[-0.014,-0.017,0.5634,0]},{"n":"Spined Star","p":2,"po":0.884,"x":[[-0.297,-0.469,-0.334,0.546,-0.404,-0.371,0.984,0.04,{"13":1}],[-0.003,0.544,-0.856,-0.443,0.108,-0.375,0.393,0.41,{"8":1}],[0.489,0.237,0.283,-0.153,0.533,-0.034,0.431,0.65,{"10":0.409,"13":0.591}],[-0.596,0.064,0.71,-0.17,-0.408,-0.842,1.144,0.85,{"2":0.456,"8":0.352,"20":0.192}],[0.309,-0.951,0,0.951,0.309,0,0.922,0.56,{"0":1}]],"t":[2.06,0.91,0.86,0.36,1,1.1,1,0.2],"v":[0.235,0.072,0.6844,0],"pv":1},{"n":"Verdant Thorn","p":31,"po":0.488,"x":[[-0.029,-0.521,-0.769,0.618,0.014,0.15,1.011,0.14,{"7":1}],[-0.588,0.187,0.758,-0.075,-0.568,0.37,0.858,0.43,{"1":0.285,"10":0.448,"12":0.268}],[-0.414,0.497,0.085,-0.382,-0.314,-0.27,1.163,0.68,{"4":1}],[0.5,-0.866,0,0.866,0.5,0,1.03,0.98,{"0":1}]],"t":[2.19,1.28,0.8,0.35,1,1.1,1,0.2],"v":[0.245,0.034,0.6101,0]},{"n":"Rose Nebula","p":19,"po":0.956,"x":[[0.383,-0.401,0.61,0.371,0.456,-0.033,1.135,0.01,{"4":0.526,"10":0.474}],[-0.105,-0.441,0.85,0.408,-0.033,-0.926,0.787,0.32,{"1":0.379,"2":0.347,"6":0.147,"9":0.127}],[-0.401,0.242,-0.417,-0.263,-0.563,0.435,0.95,0.51,{"8":1}],[0.621,-0.008,-0.408,0.118,0.548,0.334,1.078,0.89,{"0":0.386,"6":0.614}],[0.309,-0.951,0,0.951,0.309,0,2.037,0.96,{"0":1}]],"t":[2.47,1.2,0.65,0.53,1,1.1,1,0.2],"v":[0.259,0.198,0.751,0],"pv":1},{"n":"Ember Ring","p":0,"po":0.714,"x":[[0.568,0.225,-0.257,-0.162,0.547,-0.091,1.108,0.05,{"8":0.645,"10":0.355}],[0.489,-0.172,-0.377,0.184,0.421,0.926,0.434,0.3,{"2":0.144,"6":0.344,"20":0.512}],[0.288,0.469,-0.531,-0.541,0.313,-0.591,1.165,0.52,{"18":1}],[-0.512,0.149,0.245,-0.003,-0.604,0.468,0.97,0.9,{"3":0.792,"4":0.208}]],"t":[2.4,1.18,1,0.32,1,1.1,1,0.2],"v":[-0.224,0.272,0.5502,0],"pv":1},{"n":"Teal Triad","p":18,"po":0.048,"x":[[-0.175,0.541,0.429,-0.483,-0.046,-0.186,0.498,0.07,{"1":1}],[0.509,0.194,0.746,-0.338,0.529,0.021,0.844,0.39,{"8":0.459,"11":0.541}],[-0.488,0.039,0.252,-0.011,-0.484,0.728,1.145,0.69,{"4":0.25,"5":0.249,"7":0.191,"28":0.31}],[-0.5,-0.866,0,0.866,-0.5,0,1.241,0.4,{"0":1}]],"t":[2.03,1.31,0.55,0.45,1,1.1,1,0.2],"v":[0.087,0.07,1.3904,0]},{"n":"Violet Whip","p":21,"po":0.935,"x":[[-0.008,0.576,-0.179,-0.558,-0.047,-0.322,1.14,0.09,{"0":1}],[0.296,-0.327,0.566,0.365,0.428,-0.814,0.603,0.47,{"2":0.353,"4":0.337,"13":0.31}],[0.155,0.444,-0.239,-0.454,0.133,0.858,0.916,0.78,{"2":0.517,"9":0.191,"13":0.292}]],"t":[2.03,1.45,0.72,0.69,1,1.1,1,0.2],"v":[2.083,-0.55,0.2037,0],"f":[1.012,-0.009,-0.067,0.165,1.079,-0.06,{"2":1},0.5]}];
+var LIB_SAVED = [{"name":"Interesting Fossil","flame":{"xforms":[{"enabled":true,"weight":0.55337,"color":0.14053,"co":[-0.12395,0.49978,0.12862,-0.42826,-0.0772,-0.32594],"v":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":0.92015,"color":0.37194,"co":[-0.37572,-0.04023,-0.02395,-0.0158,-0.40913,0.86952],"v":[0.41216,0,0,0,0,0,0,0,0,0.58784,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":0.98123,"color":0.50581,"co":[0.01994,-0.49597,0.11572,0.5361,-0.04304,0.93455],"v":[0,0,0.42801,0,0,0,0,0,0.57199,0,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":0.59319,"color":0.83164,"co":[-0.16937,-0.37356,-0.41153,0.37936,-0.28522,0.49489],"v":[0,0,0.17056,0.24759,0,0,0,0,0,0,0,0,0,0,0.58184,0,0,0,0,0]}],"finalEnabled":false,"final":{"enabled":true,"weight":1,"color":0.5,"co":[1,0,0,0,1,0],"v":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"palIndex":4,"palStops":[{"p":0,"c":[0.08235,0.01569,0.16471]},{"p":0.22,"c":[0.36078,0.10196,0.44706]},{"p":0.44,"c":[0.76863,0.19216,0.54118]},{"p":0.64,"c":[1,0.41961,0.34118]},{"p":0.84,"c":[1,0.70588,0.36078]},{"p":1,"c":[1,0.94118,0.78824]}],"palOffset":0.65445,"palReverse":true,"background":[0.01,0.012,0.02],"transparentBg":false,"gamma":2.74979,"brightness":1.36283,"vibrancy":0.5783,"sparse":0,"view":{"cx":0.52456,"cy":-0.14144,"zoom":1.04999,"rot":0}}},{"name":"diamond energy vacuum","flame":{"xforms":[{"enabled":true,"weight":1.17477,"color":0.10369,"co":[-0.64452,-0.38613,0.61906,0.30094,-0.72368,-0.26182],"v":[0,0,0.32565,0,0.67435,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":1.05092,"color":0.5218,"co":[0.44327,0.58005,-0.5132,-0.52953,0.28576,0.43281],"v":[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"finalEnabled":false,"final":{"enabled":true,"weight":1,"color":0.5,"co":[1,0,0,0,1,0],"v":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"palIndex":7,"palStops":[{"p":0,"c":[0.01961,0.03922,0.11765]},{"p":0.42,"c":[0.11373,0.24706,0.56078]},{"p":0.58,"c":[0.54118,0.47843,0.30588]},{"p":1,"c":[0.96471,0.92549,0.82353]}],"palOffset":0.44935,"palReverse":true,"background":[0.18431,0.26667,0.37647],"transparentBg":false,"gamma":2.38634,"brightness":1.80111,"vibrancy":0.85374,"sparse":0,"view":{"cx":-1.01527,"cy":0.91506,"zoom":0.38689,"rot":0}}},{"name":"organism circles","flame":{"xforms":[{"enabled":true,"weight":0.78926,"color":0.02439,"co":[0.46318,0.12629,0.71434,-0.21962,0.50035,0.14622],"v":[0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":0.8944,"color":0.37048,"co":[0.24805,0.3005,0.1748,-0.34739,0.35032,0.05343],"v":[0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":1.0426,"color":0.77382,"co":[0.54982,-0.22815,-0.6042,0.24714,0.49487,0.48638],"v":[0,0,0.60448,0,0.19497,0,0,0,0,0,0,0,0.20055,0,0,0,0,0,0,0]}],"finalEnabled":false,"final":{"enabled":true,"weight":1,"color":0.5,"co":[1,0,0,0,1,0],"v":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"palIndex":3,"palStops":[{"p":0,"c":[0.01176,0.06667,0.05882]},{"p":0.24,"c":[0.05098,0.41961,0.32157]},{"p":0.45,"c":[0.26275,0.85098,0.62745]},{"p":0.62,"c":[0.38824,0.88627,0.9098]},{"p":0.8,"c":[0.48235,0.42353,0.94118]},{"p":1,"c":[0.8902,0.83137,1]}],"palOffset":0.25214,"palReverse":true,"background":[0.01,0.012,0.02],"transparentBg":false,"gamma":3.0565,"brightness":1.24292,"vibrancy":0.47495,"sparse":0,"view":{"cx":1.29912,"cy":0.6363,"zoom":0.45046,"rot":0}}},{"name":"crazy algorithm","flame":{"xforms":[{"enabled":true,"weight":0.78926,"color":0.02439,"co":[0.46318,0.12629,0.71434,-0.21962,0.50035,0.14622],"v":[0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":0.8944,"color":0.37048,"co":[0.24805,0.3005,0.1748,-0.34739,0.35032,0.05343],"v":[0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":1.0426,"color":0.77382,"co":[0.54982,-0.22815,-0.6042,0.24714,0.49487,0.48638],"v":[0,0,0.60448,0,0.19497,0,0,0,0,0,0,0,0.20055,0,0,0,0,0,0,0]}],"finalEnabled":false,"final":{"enabled":true,"weight":1,"color":0.5,"co":[1,0,0,0,1,0],"v":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"palIndex":3,"palStops":[{"p":0,"c":[0.01176,0.06667,0.05882]},{"p":0.24,"c":[0.05098,0.41961,0.32157]},{"p":0.45,"c":[0.26275,0.85098,0.62745]},{"p":0.62,"c":[0.38824,0.88627,0.9098]},{"p":0.8,"c":[0.48235,0.42353,0.94118]},{"p":1,"c":[0.8902,0.83137,1]}],"palOffset":0.25214,"palReverse":true,"background":[0.01,0.012,0.02],"transparentBg":false,"gamma":3.0565,"brightness":1.24292,"vibrancy":0.47495,"sparse":0,"view":{"cx":0.34433,"cy":0.46871,"zoom":0.52862,"rot":0}}},{"name":"when you die thats what you see","flame":{"xforms":[{"enabled":true,"weight":0.50705,"color":0.10413,"co":[-0.6256,0.36357,-0.77268,-0.21637,-0.77432,-0.10009],"v":[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"enabled":true,"weight":0.39426,"color":0.54595,"co":[0.60264,0.45531,-0.59523,-0.61555,0.35944,0.54319],"v":[0,0,0.53203,0,0,0,0,0,0,0,0,0,0,0.46797,0,0,0,0,0,0]}],"finalEnabled":false,"final":{"enabled":true,"weight":1,"color":0.5,"co":[1,0,0,0,1,0],"v":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"palIndex":6,"palStops":[{"p":0,"c":[0,0,0]},{"p":0.5,"c":[0.47843,0.47843,0.47843]},{"p":1,"c":[1,1,1]}],"palOffset":0.07486,"palReverse":false,"background":[0.18431,0.26667,0.37647],"transparentBg":false,"gamma":2.82904,"brightness":1.55014,"vibrancy":0.58526,"sparse":0,"view":{"cx":-0.43582,"cy":-0.55959,"zoom":0.04504,"rot":0}}}];
+
+function expandFlame(o){
+  var f = defaultFlame(), i, t = o.t || [];
+  f.xforms = [];
+  for(i = 0; i < o.x.length; i++){ var q = o.x[i]; f.xforms.push(mkXform(q.slice(0, 6), q[8] || {0:1}, q[6], q[7])); }
+  if(o.f){ f.finalEnabled = true; f.final = mkXform(o.f.slice(0, 6), o.f[6] || {0:1}, 1, o.f[7] === undefined ? 0.5 : o.f[7]); }
+  f.palIndex = o.p; f.palStops = paletteStops(o.p);
+  f.palOffset = o.po || 0; f.palReverse = !!o.pv;
+  if(t.length){ f.gamma = t[0]; f.brightness = t[1]; f.vibrancy = t[2]; f.bloom = t[3]; f.bloomRadius = t[4];
+                f.saturation = t[5]; f.estimator = t[6]; f.vignette = t[7]; }
+  if(o.bg) f.background = o.bg.slice();
+  if(o.v) f.view = {cx:o.v[0], cy:o.v[1], zoom:o.v[2], rot:o.v[3]}; else delete f.view;
+  return f;
+}
+
+/* The preset library: [{name, group, flame}]; flame goes through normalizeFlame before use,
+   and one without a view is auto-fitted when loaded. */
 var LIBRARY = [];
 (function(){
   var i, k;
+  for(i = 0; i < LIB_CURATED.length; i++) LIBRARY.push({name: LIB_CURATED[i].n, group: 'Flames', flame: expandFlame(LIB_CURATED[i])});
+  for(i = 0; i < LIB_SAVED.length; i++) LIBRARY.push({name: LIB_SAVED[i].name, group: 'Saved', flame: LIB_SAVED[i].flame});
   for(i = 0; i < PRESETS.length; i++){
     var pr = PRESETS[i], f = defaultFlame();
     f.xforms = [];
@@ -1776,50 +2157,190 @@ var LIBRARY = [];
     LIBRARY.push({name: pr.name, group: 'Classic IFS', flame: f});
   }
 })();
+/* =====================================================================
+   THUMBNAILS  -  a small private chaos game with its own histogram.
+   It reads nothing from the live flame: the variation formulas are shared
+   (variate() reads vId / vW, which are swapped for the duration and put
+   back), and its own xorshift picks the transforms.
+   ===================================================================== */
+var thumbPts = new Float32Array(2 * 6000);
 
-/* True while the picture is morphing from one flame to another.  The main
-   loop calls stepTransition(dt) once per frame while it is true, and treats
-   the frame like an animated one (decaying history instead of endless
-   accumulation). */
-var transOn = false;
-function stepTransition(dt){ }
+/* density + colour histogram of flame f on a W x H grid, lightly blurred.
+   Uses f.view, or frames the attractor itself when there is none. */
+function thumbHist(f, W, H, N, ignoreView){
+  var xs = [], i, j, k, o;
+  for(i = 0; i < f.xforms.length; i++) if(f.xforms[i].enabled && f.xforms[i].weight > 0) xs.push(f.xforms[i]);
+  if(!xs.length) xs = f.xforms.slice(0, 1);
+  var n = xs.length, list = xs.slice(), fin = !!f.finalEnabled;
+  if(fin) list.push(f.final);
+  var pk = packVars(list);
+  var tco = new Float64Array(n * 6), tcdf = new Float64Array(n), tcol = new Float64Array(n), tot = 0, run = 0;
+  for(i = 0; i < n; i++) tot += xs[i].weight;
+  for(i = 0; i < n; i++){
+    for(k = 0; k < 6; k++) tco[i*6+k] = xs[i].co[k];
+    run += xs[i].weight / tot; tcdf[i] = run; tcol[i] = xs[i].color;
+  }
+  tcdf[n-1] = 1;
+  var tvStart = pk.starts, tNth = pk.nth;
+  var lut = lutOf(f, new Float32Array(768));
+  var fc = fin ? f.final.co : null;
 
-/* Replace the live flame with f (already normalized), morphing over
-   `seconds` (0 or undefined = the default; pass 0 for an instant cut).
-   Does NOT touch undo, the UI or storage: callers do that. */
-function switchFlame(f, seconds){
-  flame = f;
-  selX = 0; selStop = 0;
-  compile();
-  resetAccumulation();
+  var saveId = vId, saveW = vW;
+  vId = new Int32Array(pk.ids); vW = new Float64Array(pk.ws);
+
+  var seed = 2463534242, fit = null;
+  var dens = new Float32Array(W * H), cr = new Float32Array(W * H), cg = new Float32Array(W * H), cb = new Float32Array(W * H);
+  try{
+    var x = 0.31, y = -0.17, c = 0.5, fuse = FUSE, tx, ty, qx, qy, rv, ci, idx, px, py, m;
+    var v = ignoreView ? null : f.view, cx, cy, zoom, rot, pre = v ? 0 : 6000, total = N + pre, pm = 0;
+    var cs, sn, sc, hw = W / 2, hh = H / 2;
+    if(v){ cx = v.cx; cy = v.cy; zoom = v.zoom; rot = v.rot; cs = Math.cos(rot); sn = Math.sin(rot); sc = zoom * Math.min(W, H) / 2; }
+    for(i = 0; i < total; i++){
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      rv = ((seed >>> 0) % 1000003) / 1000003;
+      j = 0; while(j < n - 1 && rv >= tcdf[j]) j++;
+      o = j * 6;
+      tx = tco[o]*x + tco[o+1]*y + tco[o+2];
+      ty = tco[o+3]*x + tco[o+4]*y + tco[o+5];
+      variate(tvStart[j], tvStart[j+1], tNth[j], tx, ty);
+      x = oX; y = oY;
+      c = (c + tcol[j]) * 0.5;
+      if(!(x > -BOUND && x < BOUND && y > -BOUND && y < BOUND)){
+        x = (rv * 2 - 1) * 0.5; y = 0.3; c = rv; fuse = FUSE; continue;
+      }
+      if(fuse > 0){ fuse--; continue; }
+      qx = x; qy = y;
+      if(fin){
+        tx = fc[0]*x + fc[1]*y + fc[2]; ty = fc[3]*x + fc[4]*y + fc[5];
+        variate(tvStart[n], tvStart[n+1], tNth[n], tx, ty);
+        qx = oX; qy = oY;
+        if(!(qx > -BOUND && qx < BOUND && qy > -BOUND && qy < BOUND)) continue;
+      }
+      if(!v && i < pre){
+        /* no stored camera: the first points only measure the attractor */
+        if(pm < 6000){ thumbPts[pm*2] = qx; thumbPts[pm*2+1] = qy; pm++; }
+        if(i === pre - 1){
+          var ax = [], ay = [];
+          for(m = 0; m < pm; m++){ ax.push(thumbPts[m*2]); ay.push(thumbPts[m*2+1]); }
+          ax.sort(function(a, b){ return a - b; }); ay.sort(function(a, b){ return a - b; });
+          var lo = Math.floor(pm*0.004), hi = Math.min(pm - 1, Math.floor(pm*0.996));
+          var hx = Math.max(1e-5, (ax[hi]-ax[lo])/2), hy = Math.max(1e-5, (ay[hi]-ay[lo])/2), mn = Math.min(W, H);
+          cx = (ax[lo]+ax[hi])/2; cy = (ay[lo]+ay[hi])/2; rot = 0; cs = 1; sn = 0;
+          zoom = Math.min((W/mn)/hx, (H/mn)/hy) * 0.8; sc = zoom * mn / 2;
+          fit = {mx: cx, my: cy, hx: hx, hy: hy, n: pm, area: Math.min(1, (2*hx*sc/W) * (2*hy*sc/H))};
+        }
+        continue;
+      }
+      px = hw + ((qx - cx)*cs - (qy - cy)*sn) * sc;
+      py = hh - ((qx - cx)*sn + (qy - cy)*cs) * sc;
+      if(px >= 0 && py >= 0 && px < W && py < H){
+        idx = (py|0) * W + (px|0);
+        ci = c <= 0 ? 0 : (c >= 1 ? 255 : (c*256)|0);
+        dens[idx] += 1; cr[idx] += lut[ci*3]; cg[idx] += lut[ci*3+1]; cb[idx] += lut[ci*3+2];
+      }
+    }
+  } finally { vId = saveId; vW = saveW; }
+
+  /* a light (1,2,1) blur each way takes the grain off a few tens of thousands of points */
+  var src = [dens, cr, cg, cb], out = [], s, X, Y, a0, a1, a2;
+  for(s = 0; s < 4; s++){
+    var S = src[s], D = new Float32Array(W * H), T = new Float32Array(W * H);
+    for(Y = 0; Y < H; Y++) for(X = 0; X < W; X++){
+      a0 = S[Y*W + (X > 0 ? X-1 : X)]; a1 = S[Y*W + X]; a2 = S[Y*W + (X < W-1 ? X+1 : X)];
+      T[Y*W+X] = (a0 + 2*a1 + a2) * 0.25;
+    }
+    for(Y = 0; Y < H; Y++) for(X = 0; X < W; X++){
+      a0 = T[(Y > 0 ? Y-1 : Y)*W + X]; a1 = T[Y*W + X]; a2 = T[(Y < H-1 ? Y+1 : Y)*W + X];
+      D[Y*W+X] = (a0 + 2*a1 + a2) * 0.25;
+    }
+    out.push(D);
+  }
+  out.fit = fit;
+  return out;
 }
 
-/* Load library entry i the way a user action would: undo step, morph,
-   auto-fit when the entry has no view, UI refresh, save, toast. */
-function applyLibrary(i){
-  var e = LIBRARY[i];
-  if(!e) return;
-  commit();
-  var hasView = !!e.flame.view;
-  switchFlame(normalizeFlame(cloneFlame(e.flame)));
-  if(!hasView) autoFit();
-  syncUI();
-  buildPaletteEditor();
-  commit();
-  saveSoon();
-  toast(e.name);
-}
-
-/* Draw a small preview of flame object f into a 2D canvas, at the canvas's
-   own width x height, without disturbing the live flame or its
-   accumulation.  Synchronous and cheap enough to call once per idle slot. */
 function renderThumb(f, canvas){
-  var c = canvas.getContext('2d'), g = c.createLinearGradient(0, 0, canvas.width, canvas.height), i;
-  var st = (f.palStops && f.palStops.length >= 2) ? f.palStops : paletteStops(0);
-  for(i = 0; i < st.length; i++) g.addColorStop(Math.min(1, Math.max(0, st[i].p)), rgb2hex(st[i].c));
-  c.fillStyle = g;
-  c.fillRect(0, 0, canvas.width, canvas.height);
+  var W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d');
+  var hs = thumbHist(f, W, H, Math.min(90000, Math.max(40000, W * H * 8)));
+  var b1 = hs[0], b2 = hs[1], b3 = hs[2], b4 = hs[3], p, dm = 0;
+  for(p = 0; p < W*H; p++) if(b1[p] > dm) dm = b1[p];
+  var img = ctx.createImageData(W, H), d = img.data;
+  var bg = f.background, gi = 1 / (f.gamma || 2.2), vib = f.vibrancy, ivib = 1 - vib, br = f.brightness;
+  var linv = dm > 0 ? 1 / Math.log(1 + dm) : 0, cut = Math.min(f.sparse || 0, 1.5) * 0.3;
+  var sat = f.saturation === undefined ? 1 : f.saturation;
+  for(p = 0; p < W*H; p++){
+    var dd = b1[p], q = p * 4, a, ga, inv, r, g, b, mx;
+    if(dd <= 0){ d[q] = bg[0]*255; d[q+1] = bg[1]*255; d[q+2] = bg[2]*255; d[q+3] = 255; continue; }
+    a = Math.log(1 + dd) * linv;
+    if(cut > 0) a *= dd / (dd + cut);
+    ga = Math.pow(a, gi); inv = 1 / dd;
+    r = b2[p]*inv; g = b3[p]*inv; b = b4[p]*inv;
+    var rr = (ivib*Math.pow(r*a, gi) + vib*r*ga) * br;
+    var gg = (ivib*Math.pow(g*a, gi) + vib*g*ga) * br;
+    var bb = (ivib*Math.pow(b*a, gi) + vib*b*ga) * br;
+    mx = (rr + gg + bb) / 3;
+    rr = mx + (rr - mx) * sat; gg = mx + (gg - mx) * sat; bb = mx + (bb - mx) * sat;
+    rr = bg[0]*255 + rr*255; gg = bg[1]*255 + gg*255; bb = bg[2]*255 + bb*255;
+    d[q] = rr > 255 ? 255 : (rr < 0 ? 0 : rr); d[q+1] = gg > 255 ? 255 : (gg < 0 ? 0 : gg); d[q+2] = bb > 255 ? 255 : (bb < 0 ? 0 : bb); d[q+3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
 }
+
+/* Pick f.brightness so the lit parts of the picture are neither washed out
+   nor clipped, judged on a small histogram whose counts are scaled up to
+   what a minute of rendering collects. */
+var EXPO_SCALE = 700;
+/* Judge flame f without touching anything live: how much of the frame is
+   lit, how contrasty (a low mean log-density is a flat haze), and the
+   exposure that keeps the lit parts from clipping.  Frames the attractor
+   itself.  Returns null for an attractor that escaped or collapsed. */
+function analyzeFlame(f, N){
+  var W = 96, H = 60, hs = thumbHist(f, W, H, N || 26000, true), d = hs[0], NP = W * H, p, dm = 0;
+  if(!hs.fit || hs.fit.n < 2500) return null;
+  for(p = 0; p < NP; p++) if(d[p] > dm) dm = d[p];
+  if(dm <= 0) return null;
+  dm *= EXPO_SCALE;
+  var linv = 1 / Math.log(1 + dm), gi = 1 / f.gamma, vib = f.vibrancy, ivib = 1 - vib;
+  var m0 = [], lumSum = 0, aS = 0, lit = 0;
+  for(p = 0; p < NP; p++){
+    var dd = d[p] * EXPO_SCALE;
+    if(dd < 1) continue;
+    var a = Math.log(1 + dd) * linv; aS += a; lit++;
+    var ga = Math.pow(a, gi), inv = 1 / d[p];
+    var r = hs[1][p]*inv, g = hs[2][p]*inv, b = hs[3][p]*inv;
+    var rr = ivib*Math.pow(r*a, gi) + vib*r*ga, gg = ivib*Math.pow(g*a, gi) + vib*g*ga, bb = ivib*Math.pow(b*a, gi) + vib*b*ga;
+    m0.push(Math.max(rr, gg, bb));
+    lumSum += 0.3*rr + 0.59*gg + 0.11*bb;
+  }
+  if(m0.length < 20) return null;
+  m0.sort(function(a, b){ return a - b; });
+  var q95 = m0[Math.floor(m0.length * 0.93)] || 1;
+  return {lit: lit / NP, fill: lit / NP / Math.max(0.05, hs.fit.area), am: aS / lit, q95: q95, lum: lumSum / m0.length, fit: hs.fit};
+}
+
+/* Set f.brightness from an analysis (see analyzeFlame): as bright as keeps
+   about 7% of the lit pixels from clipping, but no brighter than a mean
+   luminance of `target` over the lit parts. */
+function autoExpose(f, target, an){
+  an = an || analyzeFlame(f);
+  if(!an) return null;
+  var bClip = 1 / Math.max(0.05, an.q95);
+  var bLum = (target || 0.5) / Math.max(0.02, an.lum);
+  f.brightness = Math.min(3, Math.max(0.5, Math.min(bClip, bLum)));
+  return an;
+}
+
+/* frame f's camera from an analysis, for the window's current shape */
+function frameFrom(f, an){
+  var fit = an.fit, mn = Math.min(cssW, cssH);
+  f.view = {cx: fit.mx, cy: fit.my, zoom: Math.max(0.01, Math.min((cssW/mn)/fit.hx, (cssH/mn)/fit.hy) * 0.8), rot: 0};
+}
+
+/* developer hook for curating flames from a test page */
+window.flameGen = {make: function(o){ var f = JSON.parse(JSON.stringify(makeRandomFlame(o))); f._s = lastMake; return f; },
+                   thumb: function(f, c){ renderThumb(normalizeFlame(f), c); },
+                   analyze: function(f){ var g = normalizeFlame(f); return analyzeFlame(g); },
+                   show: function(f, secs){ var g = normalizeFlame(f); if(!f.view) fitQuiet(g); switchFlame(g, secs === undefined ? 0 : secs); syncUI(); }};
 
 /* =====================================================================
    GPU BACKEND (WebGL2)

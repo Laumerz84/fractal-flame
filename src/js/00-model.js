@@ -64,7 +64,25 @@ var PALETTES = [
   {name:'Ultraviolet',  s:[[0,'#000000'],[.3,'#2a0057'],[.55,'#7c1cc4'],[.75,'#d64bff'],[.9,'#ff9df0'],[1,'#ffffff']]},
   {name:'Forest Floor', s:[[0,'#080d05'],[.28,'#1e3a12'],[.5,'#4f7524'],[.7,'#a2a534'],[.88,'#dfae4c'],[1,'#f6e2a8']]},
   {name:'Ice Nine',     s:[[0,'#f4fbff'],[.28,'#9fd8f2'],[.55,'#3d84c6'],[.8,'#123a72'],[1,'#030a1a']]},
-  {name:'Magma',        s:[[0,'#000004'],[.25,'#3b0f70'],[.5,'#8c2981'],[.72,'#de4968'],[.88,'#fe9f6d'],[1,'#fcfdbf']]}
+  {name:'Magma',        s:[[0,'#000004'],[.25,'#3b0f70'],[.5,'#8c2981'],[.72,'#de4968'],[.88,'#fe9f6d'],[1,'#fcfdbf']]},
+  /* v2 palettes: appended after the originals so saved palIndex values keep their meaning */
+  {name:'Nebula',        s:[[0,'#05010f'],[.25,'#2a0a5e'],[.45,'#7a1fa2'],[.65,'#ff4f9a'],[.82,'#ffb36b'],[1,'#fff4e0']]},
+  {name:'Glacier',       s:[[0,'#020b14'],[.25,'#0b3a5c'],[.5,'#2a8bb8'],[.75,'#8fe3f0'],[1,'#f4ffff']]},
+  {name:'Solar Flare',   s:[[0,'#0a0200'],[.2,'#6b0f00'],[.42,'#e03a00'],[.62,'#ff9a00'],[.82,'#ffe14a'],[1,'#fffbe6']]},
+  {name:'Jade Dragon',   s:[[0,'#01120d'],[.28,'#06513f'],[.5,'#10a67a'],[.72,'#7bf0b4'],[.9,'#f4ffd6'],[1,'#ffffff']]},
+  {name:'Rose Quartz',   s:[[0,'#14040e'],[.3,'#6b1a46'],[.52,'#d04f8d'],[.74,'#ff9fc4'],[1,'#fff0f4']]},
+  {name:'Peacock',       s:[[0,'#020a1a'],[.22,'#0a3d8f'],[.42,'#0fa3a3'],[.6,'#3ee07c'],[.8,'#e8d44a'],[1,'#ff7b3a']]},
+  {name:'Cosmic Dust',   s:[[0,'#070512'],[.25,'#2c1b52'],[.45,'#5a4aa8'],[.65,'#d77bd0'],[.85,'#ffc9a0'],[1,'#fffaf0']]},
+  {name:'Toxic Glow',    s:[[0,'#020a02'],[.25,'#0c3a0a'],[.45,'#2ec41a'],[.65,'#b8ff2a'],[.85,'#fffa7a'],[1,'#ffffff']]},
+  {name:'Opal',          s:[[0,'#0a0a14'],[.2,'#3f4a8a'],[.38,'#6fb3d9'],[.52,'#c8f0e0'],[.7,'#f7c6e8'],[.86,'#a58cf0'],[1,'#e8f6ff']]},
+  {name:'Lava Lamp',     s:[[0,'#1a0006'],[.25,'#8a0a3a'],[.45,'#e8283f'],[.65,'#ff7a2a'],[.85,'#ffd23a'],[1,'#fff6c0']]},
+  {name:'Midnight Gold', s:[[0,'#02030a'],[.3,'#0b1a4a'],[.5,'#1f3f8f'],[.75,'#c9a14a'],[1,'#fff0b8']]},
+  {name:'Cherry Blossom',s:[[0,'#0f0610'],[.25,'#4a1a4f'],[.45,'#a8467f'],[.65,'#f48fb1'],[.85,'#ffd9e0'],[1,'#ffffff']]},
+  {name:'Tidal',         s:[[0,'#00070d'],[.25,'#033a5a'],[.45,'#087e8b'],[.65,'#5ad1b0'],[.85,'#f4f1c0'],[1,'#ff8f6b']]},
+  {name:'Prism Shift',   s:[[0,'#0b0420'],[.2,'#4d1fb0'],[.4,'#1f7fe0'],[.6,'#1fe0b0'],[.8,'#f0e050'],[1,'#ff4f6a']]},
+  {name:'Ashes & Embers',s:[[0,'#080808'],[.3,'#3a1a12'],[.5,'#9a3a14'],[.7,'#f08a30'],[.88,'#ffe6c0'],[1,'#ffffff']]},
+  {name:'Orchid Night',  s:[[0,'#06020c'],[.28,'#3a0f6e'],[.5,'#9b3fd0'],[.7,'#ff6fd8'],[.88,'#ffd0f4'],[1,'#ffffff']]},
+  {name:'Citrus Grove',  s:[[0,'#050a02'],[.25,'#1f4a0c'],[.45,'#6fb320'],[.65,'#d8e83a'],[.82,'#ffb02e'],[1,'#fff2c2']]}
 ];
 
 function hex2rgb(h){
@@ -167,6 +185,7 @@ function applyPreset(i){
   var pr = PRESETS[i], k;
   if(!pr) return;
   commit();
+  var from = capturePose();
   var f = defaultFlame();
   f.xforms = [];
   for(k = 0; k < pr.x.length; k++){
@@ -185,10 +204,8 @@ function applyPreset(i){
   f.palStops = paletteStops(pr.pal);
   f.palOffset = 0;
   f.palReverse = false;
-  flame = f;
-  selX = 0; selStop = 0;
-  compile();
-  autoFit();
+  fitQuiet(f);
+  switchFlame(f, undefined, from);
   syncUI();
   buildPaletteEditor();
   commit();
@@ -259,6 +276,20 @@ function sampleStops(s, t){
   var f = dp < 1e-9 ? 0 : (t - a.p) / dp;
   return [a.c[0]+(b.c[0]-a.c[0])*f, a.c[1]+(b.c[1]-a.c[1])*f, a.c[2]+(b.c[2]-a.c[2])*f];
 }
+/* the palette table of flame f without any animated offset: 256 RGB triples */
+var palFrom = null, palMix = 1;
+function lutOf(f, out){
+  var s = f.palStops.slice(), i, t, c;
+  s.sort(function(a,b){ return a.p - b.p; });
+  if(s.length < 2) s = [{p:0,c:[0,0,0]},{p:1,c:[1,1,1]}];
+  for(i = 0; i < 256; i++){
+    t = i / 255 + f.palOffset; t -= Math.floor(t);
+    if(f.palReverse) t = 1 - t;
+    c = sampleStops(s, t);
+    out[i*3] = c[0]; out[i*3+1] = c[1]; out[i*3+2] = c[2];
+  }
+  return out;
+}
 function buildPaletteLUT(){
   var s = sortedStops(), i, t, c;
   for(i = 0; i < 256; i++){
@@ -267,6 +298,18 @@ function buildPaletteLUT(){
     if(flame.palReverse) t = 1 - t;
     c = sampleStops(s, t);
     palR[i] = c[0]; palG[i] = c[1]; palB[i] = c[2];
+  }
+  if(palFrom && palMix < 1){
+    /* morphing: blend from the outgoing flame's table, shifted by the same
+       palette animation offset (the table period is 255 entries) */
+    var m = palMix, im = 1 - m, pos, i0, fr, i1;
+    for(i = 0; i < 256; i++){
+      pos = (i + palAnimOff * 255) % 255;
+      i0 = pos | 0; fr = pos - i0; i1 = i0 + 1;
+      palR[i] = (palFrom[i0*3]  *(1-fr) + palFrom[i1*3]  *fr) * im + palR[i] * m;
+      palG[i] = (palFrom[i0*3+1]*(1-fr) + palFrom[i1*3+1]*fr) * im + palG[i] * m;
+      palB[i] = (palFrom[i0*3+2]*(1-fr) + palFrom[i1*3+2]*fr) * im + palB[i] * m;
+    }
   }
   /* keep the GPU's copy in step here rather than at each call site -
      a preset or a compile() rebuilds the LUT without going through

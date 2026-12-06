@@ -115,64 +115,106 @@ function randomAffine(n, dim){
            s1*Math.sin(ang), s2*Math.sin(ang2), (Math.random()*2-1)*tr ];
 }
 
-function randomCandidate(){
-  var NPICK = [2,3,3,3,4,4];
+/* Variations that fold space back on itself and so build structure, versus
+   the plain ones that only move things around. */
+var WARP_IDS = [3, 3, 8, 9, 13, 13, 6, 7, 10, 12, 19, 2, 28];
+var CALM_IDS = [0, 0, 4, 5, 11, 18, 20, 1];
+/* the generator's own draw: the round ones (spherical, eyefish, bubble) make smooth discs when they dominate */
+var GEN_IDS = [0,0, 1, 2,2, 3,3,3, 4,4, 5,5, 6,6,6, 7,7, 8,8,8, 9,9,9, 10,10, 11,11, 12,12, 13,13,13, 18, 19,19, 20, 27, 28];
+var GEN_VPICK = [];
+(function(){ var i; for(i = 0; i < GEN_IDS.length; i++) GEN_VPICK.push(varIndexById(GEN_IDS[i])); })();
+
+function randomXformVars(x, warpy){
+  var nv = 1 + (Math.random()*3 | 0), picks = [], tot = 0, k, vidx;
+  if(warpy){ picks.push(varIndexById(WARP_IDS[(Math.random()*WARP_IDS.length)|0])); }
+  for(k = 0; k < nv; k++){
+    vidx = Math.random() < 0.7 ? GEN_VPICK[(Math.random()*GEN_VPICK.length)|0]
+                                : varIndexById(CALM_IDS[(Math.random()*CALM_IDS.length)|0]);
+    if(picks.indexOf(vidx) < 0) picks.push(vidx);
+  }
+  for(k = 0; k < picks.length; k++){ var w = 0.2 + Math.random(); x.v[picks[k]] = w; tot += w; }
+  for(k = 0; k < picks.length; k++) x.v[picks[k]] /= tot;
+}
+
+function randomCandidate(opt){
+  opt = opt || {};
+  var NPICK = [2,3,3,3,4,4,5];
+  var sym = opt.sym !== undefined ? opt.sym : (Math.random() < 0.42 ? [2,3,3,4,5,5,6,6,7,8][(Math.random()*10)|0] : 0);
   var n = NPICK[(Math.random()*NPICK.length) | 0];
+  if(sym && n > 4) n = 4;
   var dim = 1.45 + Math.random()*0.62;
-  var f = defaultFlame(), i, k;
+  var f = defaultFlame(), i, k, wsum = 0;
   f.xforms = [];
+  var warpAt = (Math.random()*n) | 0;
   for(i = 0; i < n; i++){
     var x = mkXform(randomAffine(n, dim), {}, 0.25 + Math.random()*0.95,
                     (i/n + Math.random()*0.16) % 1);
-    var nv = 1 + (Math.random()*3 | 0);         /* 1 to 3 active variations */
-    var picks = [], tot = 0;
-    for(k = 0; k < nv; k++){
-      var vidx = VPICK[(Math.random()*VPICK.length) | 0];
-      if(picks.indexOf(vidx) < 0) picks.push(vidx);
-    }
-    for(k = 0; k < picks.length; k++){ var w = 0.2 + Math.random(); x.v[picks[k]] = w; tot += w; }
-    for(k = 0; k < picks.length; k++) x.v[picks[k]] /= tot;
+    randomXformVars(x, i === warpAt);
+    wsum += x.weight;
     f.xforms.push(x);
   }
-  f.finalEnabled = Math.random() < 0.22;
+  if(sym){
+    /* a pure turn by 1/sym of a circle, picked now and then, makes the whole
+       attractor repeat sym times around the origin */
+    var a = TAU / sym;
+    f.xforms.push(mkXform([Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0], {0:1},
+                          wsum * (0.22 + Math.random()*0.35), Math.random()));
+    if(Math.random() < 0.18 && n <= 3)
+      f.xforms.push(mkXform([-1, 0, 0, 0, 1, 0], {0:1}, wsum * 0.3, Math.random()));
+  }
+  f.finalEnabled = Math.random() < 0.2;
   if(f.finalEnabled){
     var fx = mkXform([0.8+Math.random()*0.4, (Math.random()-0.5)*0.4, (Math.random()-0.5)*0.5,
                       (Math.random()-0.5)*0.4, 0.8+Math.random()*0.4, (Math.random()-0.5)*0.5], {}, 1, 0.5);
-    fx.v[VPICK[(Math.random()*VPICK.length)|0]] = 1;
+    fx.v[varIndexById([2,3,28,27,1,13][(Math.random()*6)|0])] = 1;
     f.final = fx;
   }
   f.palIndex = (Math.random()*PALETTES.length) | 0;
+  if(f.palIndex === 6 && Math.random() < 0.8) f.palIndex = 8 + ((Math.random()*PALETTES.length) | 0) % (PALETTES.length - 8);
   f.palStops = paletteStops(f.palIndex);
   f.palOffset = Math.random();
-  f.palReverse = Math.random() < 0.5;
-  f.vibrancy = 0.42 + Math.random()*0.55;
+  f.palReverse = Math.random() < 0.4;
+  f.vibrancy = 0.5 + Math.random()*0.5;
   f.sparse = flame.sparse;
-  f.gamma = 1.8 + Math.random()*1.5;
-  f.brightness = 1.15 + Math.random()*1.15;
+  f.gamma = 1.9 + Math.random()*0.8;
+  f.brightness = 1.2 + Math.random()*1.0;
+  f.bloom = 0.25 + Math.random()*0.5;
   f.background = flame.background.slice();
   f.view = {cx:0, cy:0, zoom:0.42, rot:0};
   return f;
 }
 
-function randomize(){
-  var keep = flame, best = null, bestScore = -1, i, p;
-  for(i = 0; i < 26; i++){
-    var cand = randomCandidate();
-    flame = cand;
-    compile();
-    p = probe(12000);
-    if(p.ok){ best = cand; bestScore = 1e9; fitTo(p); break; }
-    var score = p.cells > 3850 ? (4096 - p.cells) : p.cells;
-    if(score > bestScore){ bestScore = score; best = cand; }
+/* The best of up to ~60 random candidates, judged on private small
+   histograms (analyzeFlame), so nothing live is touched: sparse dust and
+   low-contrast haze are rejected, exposure is set, the camera framed. */
+var lastMake = null;
+function makeRandomFlame(opt){
+  var best = null, bestAn = null, bestPen = 1e9, i, t0 = performance.now();
+  for(i = 0; i < 60; i++){
+    var cand = randomCandidate(opt);
+    var an = analyzeFlame(cand);
+    if(!an) continue;
+    var pen = (an.lit < 0.27 ? (0.27 - an.lit) * 30 : (an.lit > 0.62 ? (an.lit - 0.62) * 30 : 0)) +
+              (an.am < 0.58 ? (0.58 - an.am) * 30 : 0) + (an.fill > 1.1 ? (an.fill - 1.1) * 25 : 0);
+    if(pen < bestPen){ bestPen = pen; best = cand; bestAn = an; }
+    if(bestPen < 0.25) break;
+    if(performance.now() - t0 > 260 && best) break;
   }
-  flame = best || keep;
-  compile();
-  if(bestScore < 1e9){ var q = probe(20000); fitTo(q); }
-  resetAccumulation();
+  if(!best){ best = randomCandidate(); bestAn = analyzeFlame(best); }
+  if(bestAn){ autoExpose(best, 0.5, bestAn); frameFrom(best, bestAn); }
+  lastMake = {pen: bestPen, tries: i, ms: performance.now() - t0};
+  return best;
 }
 
-function mutateFlame(amount){
+function randomize(seconds){
+  var from = capturePose();
+  var f = makeRandomFlame();
+  switchFlame(f, seconds, from);
+}
+
+function mutateFlame(amount, seconds){
   amount = amount === undefined ? 1 : amount;
+  var from = capturePose();
   var f = cloneFlame(flame), i, k;
   for(i = 0; i < f.xforms.length; i++){
     var x = f.xforms[i];
@@ -190,11 +232,14 @@ function mutateFlame(amount){
   }
   if(Math.random() < 0.25) f.palOffset = (f.palOffset + gauss()*0.12 + 1) % 1;
   if(Math.random() < 0.12) f.vibrancy = Math.min(1, Math.max(0, f.vibrancy + gauss()*0.12));
+  var keepAnim = animOn;
+  animOn = false;
   flame = f;
   compile();
   var p = probe(16000);
   if(p.ok || p.cells > 60) fitTo(p);
-  resetAccumulation();
+  animOn = keepAnim;
+  switchFlame(f, seconds, from);
 }
 
 /* ---------------------------------------------------------------------
@@ -267,10 +312,9 @@ function pushUndo(state){
 }
 function commit(){ pushUndo(lastCommitted); }
 function applyState(s){
-  flame = JSON.parse(s);
+  var from = capturePose();
   lastCommitted = s;
-  compile();
-  resetAccumulation();
+  switchFlame(normalizeFlame(JSON.parse(s)), 0.5, from);
   syncUI();
   buildPaletteEditor();
   refreshUndoButtons();
@@ -342,6 +386,7 @@ function exitSaver(){
   saver = false;
   document.body.classList.remove('ssaver');
   fadeFrom = null;
+  if(transOn){ if(settings.saverKeep) finishTransition(false); else endTransitionState(); }
   if(settings.saverKeep){
     refreshAnimState();      /* bake the pose and adopt the saver's flame */
     commit();
@@ -367,25 +412,11 @@ function exitSaver(){
   drawOverlay();
 }
 function nextSaverFlame(){
-  if(gpuOn){
-    gpuCaptureFade();
-    fadeFrom = true;          /* a marker; the outgoing frame lives in a texture */
-  } else {
-    if(!imgBuf) return;
-    if(!fadeFrom || fadeFrom.length !== imgBuf.length) fadeFrom = new Uint8ClampedArray(imgBuf.length);
-    fadeFrom.set(imgBuf);
-  }
-  bakeAnimation();
-  if(settings.saverMutate && Math.random() < 0.72) mutateFlame(1.35); else randomize();
-  animPhase = 0;
-  accWeight = 1;
-  resetAccumulation();
-  /* give the incoming flame a head start so the fade is between two
-     images rather than between an image and a cloud of noise */
-  if(gpuOn){ gpuUploadFlame(); gpuIterate(10); gpuReduce(); gpuReadDmax(); gpuToneMap(); }
-  else iterate(Math.min(2200000, histW*histH*3));
-  fadeT = 0;
-  fadeDur = Math.max(0.3, settings.fade);
+  /* a morph from the flame on screen to the next one: no cross-fade needed,
+     and the animation keeps its phase, so nothing jumps */
+  var secs = Math.max(0.3, settings.fade);
+  fadeFrom = null;
+  if(settings.saverMutate && Math.random() < 0.72) mutateFlame(1.35, secs); else randomize(secs);
   lastNewFlame = performance.now();
 }
 function stepAnimation(dt){
@@ -417,57 +448,16 @@ function refreshAnimState(){
   allocate();
 }
 
-/* =====================================================================
-   V2 CONTRACT STUBS  (docs/v2-contract.md)
-   Working placeholders so every part of the page can be built and tested
-   on its own.  The motion/content work replaces these bodies; the names
-   and signatures stay.
-   ===================================================================== */
-/* The preset library: [{name:String, group:String, flame:Object}].
-   flame is a complete flame object (what Export produces); it is passed
-   through normalizeFlame before use.  A flame without a view is auto-fitted. */
-var LIBRARY = [];
-(function(){
-  var i, k;
-  for(i = 0; i < PRESETS.length; i++){
-    var pr = PRESETS[i], f = defaultFlame();
-    f.xforms = [];
-    for(k = 0; k < pr.x.length; k++) f.xforms.push(mkXform(pr.x[k].co, pr.x[k].v || {0:1}, pr.x[k].w, pr.x[k].c));
-    f.gamma = pr.gamma; f.brightness = pr.bright;
-    f.vibrancy = pr.vib === undefined ? 1 : pr.vib;
-    f.sparse = pr.sparse === undefined ? 0 : pr.sparse;
-    f.palIndex = pr.pal; f.palStops = paletteStops(pr.pal);
-    delete f.view;
-    LIBRARY.push({name: pr.name, group: 'Classic IFS', flame: f});
-  }
-})();
-
-/* True while the picture is morphing from one flame to another.  The main
-   loop calls stepTransition(dt) once per frame while it is true, and treats
-   the frame like an animated one (decaying history instead of endless
-   accumulation). */
-var transOn = false;
-function stepTransition(dt){ }
-
-/* Replace the live flame with f (already normalized), morphing over
-   `seconds` (0 or undefined = the default; pass 0 for an instant cut).
-   Does NOT touch undo, the UI or storage: callers do that. */
-function switchFlame(f, seconds){
-  flame = f;
-  selX = 0; selStop = 0;
-  compile();
-  resetAccumulation();
-}
-
 /* Load library entry i the way a user action would: undo step, morph,
    auto-fit when the entry has no view, UI refresh, save, toast. */
 function applyLibrary(i){
   var e = LIBRARY[i];
   if(!e) return;
   commit();
-  var hasView = !!e.flame.view;
-  switchFlame(normalizeFlame(cloneFlame(e.flame)));
-  if(!hasView) autoFit();
+  var from = capturePose();
+  var f = normalizeFlame(cloneFlame(e.flame));
+  if(!e.flame.view) fitQuiet(f);
+  switchFlame(f, undefined, from);
   syncUI();
   buildPaletteEditor();
   commit();
@@ -475,13 +465,13 @@ function applyLibrary(i){
   toast(e.name);
 }
 
-/* Draw a small preview of flame object f into a 2D canvas, at the canvas's
-   own width x height, without disturbing the live flame or its
-   accumulation.  Synchronous and cheap enough to call once per idle slot. */
-function renderThumb(f, canvas){
-  var c = canvas.getContext('2d'), g = c.createLinearGradient(0, 0, canvas.width, canvas.height), i;
-  var st = (f.palStops && f.palStops.length >= 2) ? f.palStops : paletteStops(0);
-  for(i = 0; i < st.length; i++) g.addColorStop(Math.min(1, Math.max(0, st[i].p)), rgb2hex(st[i].c));
-  c.fillStyle = g;
-  c.fillRect(0, 0, canvas.width, canvas.height);
+/* Fit f's camera to its attractor without touching the accumulation (the
+   compiled arrays are left describing f; callers follow with switchFlame). */
+function fitQuiet(f){
+  var keep = animOn;
+  animOn = false;
+  flame = f;
+  compile();
+  fitTo(probe(24000));
+  animOn = keep;
 }
