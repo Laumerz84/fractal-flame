@@ -1,0 +1,202 @@
+<div id="stage">
+  <canvas id="flame"></canvas>
+  <canvas id="glflame"></canvas>
+  <canvas id="overlay"></canvas>
+</div>
+
+<nav id="toolbar" role="toolbar" aria-label="Flame controls">
+  <button id="bPresets" class="tb" data-tip="Presets  L" aria-label="Presets"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg><span>Presets</span></button>
+  <button id="bRandom" class="tb" data-tip="Randomize  R" aria-label="Randomize"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.1" class="f"/><circle cx="15.5" cy="8.5" r="1.1" class="f"/><circle cx="12" cy="12" r="1.1" class="f"/><circle cx="8.5" cy="15.5" r="1.1" class="f"/><circle cx="15.5" cy="15.5" r="1.1" class="f"/></svg><span>Random</span></button>
+  <button id="bMutate" class="tb" data-tip="Mutate the current flame  M" aria-label="Mutate"><svg viewBox="0 0 24 24"><path d="M6 3c0 6 12 6 12 12s0 6 0 6"/><path d="M18 3c0 6-12 6-12 12 0 3 0 6 0 6"/><path d="M8 7h8M8 17h8" /></svg><span>Mutate</span></button>
+  <span class="tsep"></span>
+  <button id="bAnim" class="tb" data-tip="Animate  A" aria-label="Animate"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="2.2" class="f"/></svg><span>Animate</span></button>
+  <button id="bPause" class="tb" data-tip="Pause or resume  Space" aria-label="Pause"><svg viewBox="0 0 24 24"><g id="icPause"><path d="M8 5v14M16 5v14" /></g><path id="icPlay" d="M7 5l12 7-12 7z" style="display:none"/></svg><span>Pause</span></button>
+  <button id="bFit" class="tb" data-tip="Fit the view  0" aria-label="Fit view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span>Fit</span></button>
+  <span class="tsep"></span>
+  <button id="bShot" class="tb" data-tip="Save a PNG  P" aria-label="Screenshot"><svg viewBox="0 0 24 24"><path d="M4 8h3.2L9 5.5h6L16.8 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.3"/></svg><span>Shot</span></button>
+  <button id="bShare" class="tb" data-tip="Copy a share link  C" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Share</span></button>
+  <button id="bSaver" class="tb" data-tip="Screensaver  S" aria-label="Screensaver"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/><path d="M12 7.5l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z" class="f"/></svg><span>Saver</span></button>
+  <button id="bFull" class="tb" data-tip="Fullscreen  F" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full</span></button>
+  <span class="tsep"></span>
+  <button id="bUndo" class="tb" data-tip="Undo  Ctrl+Z" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 8"/></svg><span>Undo</span></button>
+  <button id="bRedo" class="tb" data-tip="Redo  Ctrl+Y" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 8"/></svg><span>Redo</span></button>
+  <span class="tsep"></span>
+  <button id="bHelp" class="tb" data-tip="Help and shortcuts  ?" aria-label="Help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 4.2 2.4c-.9.6-1.5 1.1-1.5 2.3"/><circle cx="12" cy="17.2" r=".5" class="f"/></svg><span>Help</span></button>
+  <button id="bPanel" class="tb" data-tip="Show or hide the panel  H" aria-label="Panel"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><path d="M14.5 4.5v15"/></svg><span>Panel</span></button>
+</nav>
+<div id="tip" role="tooltip"></div>
+
+<div id="status" aria-live="off">
+  <div class="st"><i>fps</i><b id="stFps">0</b></div>
+  <div class="st"><i>samples</i><b id="stSamples">0</b></div>
+  <div class="st"><i>quality</i><b id="stQual">0</b></div>
+  <div class="st"><i>rate</i><b id="stRate">0</b></div>
+  <div class="st wide"><i>buffer</i><b id="stRes">-</b></div>
+</div>
+
+<div id="toast" role="status"></div>
+<div id="err"></div>
+
+<div id="busy"><div id="busybox">
+  <h3 id="busyTitle">Rendering</h3>
+  <p id="busyMsg">&nbsp;</p>
+  <div id="bar"><div id="barfill"></div></div>
+  <button id="busyCancel">Cancel</button>
+</div></div>
+
+<div id="drop"><div>Drop a flame file (.json or .txt)</div></div>
+<input type="file" id="fileIn" accept=".json,.txt,application/json,text/plain" hidden>
+
+<div id="presets" class="ov" aria-label="Presets">
+  <div class="ovhead"><h2>Presets</h2><span id="presetCount"></span><button id="bPresetsClose" class="ib" aria-label="Close presets"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="presetBody"></div>
+</div>
+
+<div id="help" role="dialog" aria-label="Help">
+  <div id="helpbox">
+    <div class="ovhead"><h2>Keyboard and gestures</h2><span>Esc closes</span><button id="bHelpClose" class="ib" aria-label="Close help"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="helpgrid">
+      <div><h3>Flame</h3>
+        <dl><dt>R</dt><dd>Randomize</dd><dt>M</dt><dd>Mutate</dd><dt>&larr; &rarr;</dt><dd>Previous / next preset</dd><dt>L</dt><dd>Preset browser</dd><dt>A</dt><dd>Animate</dd><dt>Space</dt><dd>Pause / resume</dd></dl></div>
+      <div><h3>View</h3>
+        <dl><dt>0</dt><dd>Fit the view</dd><dt>+ / &minus;</dt><dd>Zoom in / out</dd><dt>F</dt><dd>Fullscreen</dd><dt>H</dt><dd>Hide / show the panel</dd><dt>S</dt><dd>Screensaver (any key leaves)</dd><dt>E</dt><dd>Show / hide edit handles</dd></dl></div>
+      <div><h3>Save and share</h3>
+        <dl><dt>P</dt><dd>Save a PNG</dd><dt>C</dt><dd>Copy a share link</dd><dt>Ctrl+Z</dt><dd>Undo</dd><dt>Ctrl+Y</dt><dd>Redo</dd><dt>1 &hellip; 6</dt><dd>Select a transform</dd><dt>? / F1</dt><dd>This help</dd></dl></div>
+      <div><h3>Mouse and touch</h3>
+        <dl><dt>Drag</dt><dd>Pan the picture</dd><dt>Wheel</dt><dd>Zoom toward the cursor</dd><dt>Double-click</dt><dd>Fit the view</dd><dt>Pinch</dt><dd>Zoom (twist to rotate)</dd><dt>One finger</dt><dd>Pan</dd><dt>Drop a file</dt><dd>Open a .json flame</dd></dl></div>
+      <div><h3>Edit handles</h3>
+        <dl><dt>Corner</dt><dd>Drag to set that axis</dd><dt>Inside</dt><dd>Drag to move the transform</dd><dt>Shift + corner</dt><dd>Rotate rigidly</dd><dt>Alt + corner</dt><dd>Scale evenly</dd><dt>Shape tab</dt><dd>Shows the handles</dd></dl></div>
+    </div>
+  </div>
+</div>
+
+<aside id="panel" aria-label="Settings">
+  <div id="head">
+    <h1>Fractal <span>Flame</span></h1>
+    <button id="bHide" class="ib" aria-label="Hide panel (H)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="tabs" role="tablist">
+    <button role="tab" data-tab="look" class="on">Look</button>
+    <button role="tab" data-tab="colour">Colour</button>
+    <button role="tab" data-tab="shape">Shape</button>
+    <button role="tab" data-tab="motion">Motion</button>
+    <button role="tab" data-tab="more">More</button>
+  </div>
+  <div id="tabbody">
+
+    <section class="tabp on" id="tab-look" role="tabpanel">
+      <h3 class="sh">Tone</h3>
+      <div class="row"><label>Vibrancy</label><input type="range" id="sVib" min="0" max="1" step="0.01"><output id="oVib"></output></div>
+      <div class="row"><label>Gamma</label><input type="range" id="sGamma" min="0.5" max="4" step="0.01"><output id="oGamma"></output></div>
+      <div class="row"><label>Brightness</label><input type="range" id="sBright" min="0.1" max="6" step="0.01"><output id="oBright"></output></div>
+      <div class="row"><label>Sparse cut</label><input type="range" id="sSparse" min="0" max="8" step="0.1"><output id="oSparse"></output></div>
+      <h3 class="sh">Finish</h3>
+      <div class="row"><label>Glow</label><input type="range" id="sBloom" min="0" max="2" step="0.01"><output id="oBloom"></output></div>
+      <div class="row"><label>Glow size</label><input type="range" id="sBloomR" min="0.3" max="3" step="0.01"><output id="oBloomR"></output></div>
+      <div class="row"><label>Saturation</label><input type="range" id="sSat" min="0" max="2" step="0.01"><output id="oSat"></output></div>
+      <div class="row"><label>Highlights</label><input type="range" id="sHigh" min="0" max="1" step="0.01"><output id="oHigh"></output></div>
+      <div class="row"><label>Smoothing</label><input type="range" id="sEst" min="0" max="3" step="0.01"><output id="oEst"></output></div>
+      <div class="row"><label>Vignette</label><input type="range" id="sVig" min="0" max="1" step="0.01"><output id="oVig"></output></div>
+      <h3 class="sh">Camera</h3>
+      <div class="row"><label>Zoom</label><input type="range" id="sZoom" min="-5.3" max="6.4" step="0.01"><output id="oZoom"></output></div>
+      <div class="row"><label>Rotation</label><input type="range" id="sRotV" min="-180" max="180" step="1"><output id="oRotV"></output></div>
+      <h3 class="sh">Background</h3>
+      <div class="row"><label>Colour</label><input type="color" id="cBg"><output></output></div>
+      <label class="chk"><input type="checkbox" id="kTrans"><span>Transparent background in PNG export</span></label>
+      <p class="note">Double-click any slider to reset it. Look settings change the picture instantly without restarting the render.</p>
+    </section>
+
+    <section class="tabp" id="tab-colour" role="tabpanel">
+      <h3 class="sh">Palette</h3>
+      <select id="selPal"></select>
+      <div id="palwrap">
+        <canvas id="palbar"></canvas>
+        <div id="palstops"></div>
+      </div>
+      <div class="stopedit">
+        <input type="color" id="stopColor">
+        <input type="number" id="stopPos" min="0" max="1" step="0.001">
+        <button id="stopDel" aria-label="Delete stop"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <p class="note" id="palNote">&nbsp;</p>
+      <div class="row"><label>Rotation</label><input type="range" id="sPalOff" min="0" max="1" step="0.001"><output id="oPalOff"></output></div>
+      <label class="chk"><input type="checkbox" id="kPalRev"><span>Reverse palette</span></label>
+      <p class="note">To cycle the palette over time, set Palette turns in the Motion tab.</p>
+    </section>
+
+    <section class="tabp" id="tab-shape" role="tabpanel">
+      <label class="chk"><input type="checkbox" id="kHandles"><span>Show edit handles on the picture (E)</span></label>
+      <div id="xtabs"></div>
+      <div class="btnrow g3">
+        <button id="bAddX">+ Add</button>
+        <button id="bDelX">Delete</button>
+        <button id="bTogX">Disable</button>
+      </div>
+      <div class="row"><label>Probability</label><input type="range" id="sXw" min="0.02" max="3" step="0.01"><output id="oXw"></output></div>
+      <div class="row"><label>Colour</label><input type="range" id="sXc" min="0" max="1" step="0.001"><output id="oXc"></output></div>
+      <div class="affine" id="affine"></div>
+      <div class="btnrow g4">
+        <button id="bXreset" title="Reset to identity">Ident</button>
+        <button id="bXrotL" title="Rotate -15 degrees">&#8630;15</button>
+        <button id="bXrotR" title="Rotate +15 degrees">15&#8631;</button>
+        <button id="bXscale" title="Scale 0.9">&#215;0.9</button>
+      </div>
+      <div id="vhead">
+        <b>Variations</b>
+        <button id="bVfilter">Active only</button>
+        <button id="bVclear">Clear</button>
+      </div>
+      <div id="vlist"></div>
+      <label class="chk"><input type="checkbox" id="kFinal"><span>Final transform (plot only, no feedback); pick the F tab to edit it</span></label>
+    </section>
+
+    <section class="tabp" id="tab-motion" role="tabpanel">
+      <h3 class="sh">Animation</h3>
+      <div class="btnrow g2"><button id="bAnimP" class="pri">Animate &nbsp;A</button><button id="bRec">Record loop</button></div>
+      <div class="row"><label>Loop</label><input type="range" id="sLoop" min="4" max="120" step="1"><output id="oLoop"></output></div>
+      <div class="row"><label>Turns/loop</label><input type="range" id="sRot" min="0" max="4" step="1"><output id="oRot"></output></div>
+      <div class="row"><label>Pulse</label><input type="range" id="sPulse" min="0" max="1" step="0.01"><output id="oPulse"></output></div>
+      <div class="row"><label>Drift</label><input type="range" id="sDrift" min="0" max="1" step="0.01"><output id="oDrift"></output></div>
+      <div class="row"><label>Morph</label><input type="range" id="sMorph" min="0" max="1" step="0.01"><output id="oMorph"></output></div>
+      <div class="row"><label>Camera</label><input type="range" id="sCam" min="0" max="1" step="0.01"><output id="oCam"></output></div>
+      <div class="row"><label>Palette</label><input type="range" id="sPalT" min="0" max="3" step="1"><output id="oPalT"></output></div>
+      <div class="row"><label>Trail</label><input type="range" id="sTrail" min="0.5" max="0.995" step="0.005"><output id="oTrail"></output></div>
+      <p class="note">Every channel runs a whole number of cycles per loop, so a recorded clip repeats seamlessly. Trail is how much of the previous frame survives.</p>
+      <h3 class="sh">Screensaver</h3>
+      <label class="chk"><input type="checkbox" id="kSaverAuto"><span>Enter automatically when idle</span></label>
+      <div class="row"><label>Idle after</label><input type="range" id="sIdle" min="10" max="600" step="5"><output id="oIdle"></output></div>
+      <div class="row"><label>New flame</label><input type="range" id="sInterval" min="15" max="600" step="5"><output id="oInterval"></output></div>
+      <div class="row"><label>Cross-fade</label><input type="range" id="sFade" min="0.5" max="10" step="0.1"><output id="oFade"></output></div>
+      <label class="chk"><input type="checkbox" id="kSaverMut"><span>Mutate rather than fully randomize</span></label>
+      <label class="chk"><input type="checkbox" id="kSaverKeep"><span>Keep the screensaver's flame when it exits</span></label>
+      <p class="note">The screensaver hides every control. With the last option off it hands your own flame back untouched.</p>
+    </section>
+
+    <section class="tabp" id="tab-more" role="tabpanel">
+      <h3 class="sh">Quality and performance</h3>
+      <div class="row"><label>Renderer</label>
+        <select id="selRend"><option value="auto">GPU (auto)</option><option value="cpu">CPU (stable)</option></select>
+        <output id="oRend"></output></div>
+      <p class="note" id="rendNote">&nbsp;</p>
+      <div class="row"><label>Resolution</label><input type="range" id="sScale" min="0.25" max="1" step="0.05"><output id="oScale"></output></div>
+      <label class="chk"><input type="checkbox" id="kSS"><span>2&#215; supersample (sharper, 4&#215; the memory)</span></label>
+      <label class="chk"><input type="checkbox" id="kAdapt"><span>Adapt sample budget to hold the frame rate</span></label>
+      <div class="row"><label>Budget</label><input type="range" id="sBudget" min="20" max="3000" step="10"><output id="oBudget"></output></div>
+      <h3 class="sh">Export and save</h3>
+      <div class="row"><label>PNG size</label>
+        <select id="selMult"><option value="1">1&#215; screen</option><option value="2">2&#215;</option><option value="4">4&#215;</option></select>
+        <output id="oMult"></output></div>
+      <div class="btnrow g2"><button id="bPng" class="pri">Save PNG &nbsp;P</button><button id="bShare2">Copy share link</button></div>
+      <div class="btnrow g2" style="margin-top:6px"><button id="bSaveFile">Save .json file</button><button id="bOpenFile">Open .json file</button></div>
+      <textarea id="json" spellcheck="false" placeholder="Flame parameters as JSON"></textarea>
+      <div class="btnrow g4" style="margin-top:6px">
+        <button id="bDump">Export</button>
+        <button id="bCopyJson">Copy</button>
+        <button id="bLoad">Import</button>
+        <button id="bDefault">Default</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="kStore"><span>Remember flame and settings in this browser</span></label>
+    </section>
+
+  </div>
+</aside>

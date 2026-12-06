@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fractal Flame</title>
+<style>
+/*{{CSS}}*/
+</style>
+</head>
+<body>
+<!--{{BODY}}-->
+<script>
+"use strict";
+window.addEventListener('error', function(e){
+  var el = document.getElementById('err');
+  if(!el) return;
+  el.style.display = 'block';
+  el.textContent = 'Error: ' + (e.message || e) + '\n' + (e.filename||'') + ':' + (e.lineno||'');
+});
+(function(){
+/*{{JS}}*/
+})();
+</script>
+</body>
+</html>
