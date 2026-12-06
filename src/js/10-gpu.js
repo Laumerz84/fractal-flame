@@ -192,13 +192,21 @@ uniform sampler2D uSrc;
 uniform ivec2 uSrcSize;
 uniform int uSS;
 out vec4 o;
+uniform float uT;
 void main(){
-  ivec2 p = ivec2(gl_FragCoord.xy) * 2 * uSS;
+  ivec2 p = ivec2(gl_FragCoord.xy) * 2;
   vec4 s = vec4(0.0);
-  int n = 2 * uSS;
-  for(int y = 0; y < n; y++) for(int x = 0; x < n; x++){
-    ivec2 q = p + ivec2(x, y);
-    if(q.x < uSrcSize.x && q.y < uSrcSize.y) s += texelFetch(uSrc, q, 0);
+  for(int y = 0; y < 2; y++) for(int x = 0; x < 2; x++){
+    ivec2 q = (p + ivec2(x, y)) * uSS;
+    vec4 c = vec4(0.0);
+    for(int j = 0; j < uSS; j++) for(int i = 0; i < uSS; i++){
+      ivec2 r = q + ivec2(i, j);
+      if(r.x < uSrcSize.x && r.y < uSrcSize.y) c += texelFetch(uSrc, r, 0);
+    }
+    /* first level only: keep just the thin part of each pixel, so a dense
+       core never bleeds into the empty pixels beside it */
+    if(uT > 0.0) c *= uT / (uT + c.a);
+    s += c;
   }
   o = s * 0.25;
 }`;
@@ -227,16 +235,22 @@ void main(){
   }
   if(uDE > 0.0){
     vec2 uv = gl_FragCoord.xy * uInvOut;
+    /* split the pixel into a dense part, shown as it is, and a thin part
+       (at most uDE samples) that is smoothed over a radius that grows as
+       the neighbourhood gets thinner */
+    vec4 thin = acc * (uDE / (uDE + acc.a));
+    vec4 dense = acc - thin;
     vec4 a1 = texture(uL1, uv);
-    float lod = clamp(0.5 * log2(uDE / max(a1.a, 1e-3)), 0.0, 3.0);
+    float lod = clamp(0.5 * log2(uDE / max(a1.a, 1e-3)) - 0.25, 0.0, 3.0);
     if(lod > 0.0){
-      if(lod < 1.0) acc = mix(acc, a1, lod);
+      if(lod < 1.0) thin = mix(thin, a1, lod);
       else {
         vec4 a2 = texture(uL2, uv);
-        if(lod < 2.0) acc = mix(a1, a2, lod - 1.0);
-        else acc = mix(a2, texture(uL3, uv), lod - 2.0);
+        if(lod < 2.0) thin = mix(a1, a2, lod - 1.0);
+        else thin = mix(a2, texture(uL3, uv), lod - 2.0);
       }
     }
+    acc = dense + thin;
   }
   float d = acc.a;
   if(d <= 0.0){ o = vec4(0.0); return; }
@@ -855,6 +869,7 @@ function gpuBuildDE(t){
     glBind(0, src);
     gl.uniform2i(glProg.half.u.uSrcSize, sw, sh);
     gl.uniform1i(glProg.half.u.uSS, ss);
+    gl.uniform1f(glProg.half.u.uT, i === 0 ? 5.0 * de : 0);
     glDrawQuad();
     src = d.t; sw = d.w; sh = d.h; ss = 1;
   }

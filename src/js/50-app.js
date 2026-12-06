@@ -14,7 +14,7 @@ function saveSoon(){
 function saveNow(){
   if(!settings.store || saver) return;   /* saver flames are throwaway */
   try{
-    localStorage.setItem(STORE_KEY, JSON.stringify({v:1, flame:flame, settings:settings, anim:anim}));
+    localStorage.setItem(STORE_KEY, JSON.stringify({v:1, flame:JSON.parse(flameJSON()), settings:settings, anim:anim}));
   }catch(e){ /* private mode, quota, disabled - not worth interrupting the user */ }
 }
 function loadStored(){

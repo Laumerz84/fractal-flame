@@ -174,6 +174,7 @@ function movePinch(){
 }
 
 cvO.addEventListener('pointerdown', function(e){
+  settleMorph();
   poke();
   if(saver){ exitSaver(); return; }
   var r = cvO.getBoundingClientRect();
@@ -312,6 +313,7 @@ function zoomAt(mx, my, factor){
 }
 var wheelCommitTimer = 0;
 cvO.addEventListener('wheel', function(e){
+  settleMorph();
   e.preventDefault();
   poke();
   if(saver){ exitSaver(); return; }
@@ -637,13 +639,14 @@ function bindSlider(sid, oid, setter, fmt, after, def){
   s.addEventListener('keydown', function(){ if(lastCommitted === null) lastCommitted = snapshot(); });
   s.addEventListener('input', function(){
     var v = parseFloat(s.value);
+    settleMorph();
     setter(v);
     o.textContent = fmt(v);
     after();
   });
   s.addEventListener('change', function(){ commit(); saveSoon(); });
   if(def){
-    s.addEventListener('dblclick', function(){
+    s.addEventListener('dblclick', function(){ settleMorph();
       lastCommitted = snapshot();
       s.value = def();
       s.dispatchEvent(new Event('input', {bubbles:true}));

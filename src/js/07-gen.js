@@ -299,7 +299,7 @@ function renormalize(){
    UNDO / REDO
    --------------------------------------------------------------------- */
 var undoStack = [], redoStack = [], lastCommitted = null, UNDO_MAX = 40;
-function snapshot(){ return JSON.stringify(flame); }
+function snapshot(){ return flameJSON(); }
 function pushUndo(state){
   if(state === undefined) state = lastCommitted;
   if(state === null || state === undefined) return;

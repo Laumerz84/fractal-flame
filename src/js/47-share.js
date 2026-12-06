@@ -74,7 +74,7 @@ function b64urlDecode(s){
 }
 
 function shareLink(){
-  return location.href.split('#')[0] + HASH_KEY + b64urlEncode(JSON.stringify(compactFlame(flame)));
+  return location.href.split('#')[0] + HASH_KEY + b64urlEncode(JSON.stringify(compactFlame(JSON.parse(flameJSON()))));
 }
 /* a share hash (with or without the leading #f=) -> normalized flame, or throws */
 function flameFromHash(h){
@@ -170,7 +170,7 @@ function loadFlameFile(file){
 }
 
 function saveFlameFile(){
-  downloadBlob(new Blob([JSON.stringify(flame, null, 1)], {type: 'application/json'}), 'flame-' + Date.now() + '.json');
+  downloadBlob(new Blob([flameJSON(1)], {type: 'application/json'}), 'flame-' + Date.now() + '.json');
   toast('Saved the flame file');
 }
 

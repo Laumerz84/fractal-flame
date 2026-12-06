@@ -262,3 +262,20 @@ function stepTransition(dt){
   if(trans.t >= 1){ finishTransition(false); return; }
   transPose(smootherstep(trans.t));
 }
+
+/* A user edit during a morph would be overwritten by the next morph frame:
+   jump to the end of the morph first. */
+function settleMorph(){ if(transOn) finishTransition(false); }
+
+/* The flame as text.  During a morph the tone, background, view and final
+   fields of the live object hold in-between values; anything that stores or
+   shares the flame gets where the morph is heading instead. */
+function flameJSON(indent){
+  if(!transOn || !trans || trans.flame !== flame) return JSON.stringify(flame, null, indent);
+  var o = JSON.parse(JSON.stringify(flame)), tg = trans.tg, n, k;
+  for(n = 0; n < TONE_KEYS.length; n++) o[TONE_KEYS[n]] = tg[TONE_KEYS[n]];
+  for(k = 0; k < 3; k++) o.background[k] = tg.background[k];
+  o.view = {cx: tg.view.cx, cy: tg.view.cy, zoom: tg.view.zoom, rot: tg.view.rot};
+  for(k = 0; k < 6; k++) o.final.co[k] = tg.final.co[k];
+  return JSON.stringify(o, null, indent);
+}

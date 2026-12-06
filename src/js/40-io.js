@@ -61,12 +61,12 @@ function num(v, d){ return (typeof v === 'number' && isFinite(v)) ? v : d; }
 function clamp01(v){ return v < 0 ? 0 : (v > 1 ? 1 : v); }
 
 $('bDump').addEventListener('click', function(){
-  $('json').value = JSON.stringify(flame, null, 1);
+  $('json').value = flameJSON(1);
   toast('Exported to the box');
 });
 $('bCopyJson').addEventListener('click', function(){
   var t = $('json');
-  if(!t.value) t.value = JSON.stringify(flame, null, 1);
+  if(!t.value) t.value = flameJSON(1);
   t.select();
   var ok = false;
   try{ ok = document.execCommand('copy'); }catch(e){ ok = false; }
