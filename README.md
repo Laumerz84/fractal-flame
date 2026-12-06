@@ -12,7 +12,7 @@ One self-contained HTML file. No libraries, no network, nothing to install. Save
 
 - **Look.** Glow around bright structure, a filmic highlight roll-off, saturation,
   vignette, and smoothing that cleans up thin speckly areas without blurring dense
-  detail. Flames morph into each other instead of cutting. 29 palettes and a
+  detail. Flames morph into each other instead of cutting. 32 palettes and a
   library of 32 presets with thumbnails.
 - **Speed.** The picture is drawn on the graphics card by default (WebGL2), at full
   resolution, also while animating. The old CPU renderer is still there as the
@@ -34,9 +34,9 @@ Measured with `tools/bench.mjs` (headless Brave, RX 9070 XT, 6 s per run):
 
 The screensaver is built in, not bolted on.
 
-- **S** — enter screensaver. Hides every control and cross-fades to a new
+- **S** — enter screensaver. Hides every control and morphs into a new
   flame roughly every 90 seconds, rather than cutting.
-- In the **Screensaver** panel, *Enter automatically when idle* turns on
+- In the **Motion** tab, under Screensaver, *Enter automatically when idle* turns on
   unattended mode. The idle delay is adjustable from 10 seconds to 10 minutes.
   It is off by default.
 
