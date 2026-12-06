@@ -18,67 +18,85 @@ function allocate(){
   /* the canvas reference is needed even when WebGL is never initialised */
   if(!glc) glc = $('glflame');
   gpuOn = (settings.renderer !== 'cpu') && gpuInit();
+  fadeFrom = null;
+  cvO.width = Math.round(cssW * DPR); cvO.height = Math.round(cssH * DPR);
+  ctxO.setTransform(DPR, 0, 0, DPR, 0, 0);
 
   /* The GPU has no reason to drop resolution while animating - that penalty
      exists because a CPU frame can only afford a quarter of a million
-     samples.  It also lifts the cell cap: the accumulation lives in VRAM. */
-  var rs = settings.renderScale * ((animOn && !gpuOn) ? ANIM_SCALE : 1);
-  var maxc = gpuOn ? GPU_MAXCELLS : MAXCELLS;
-  var w0 = cssW * DPR * rs;
-  var h0 = cssH * DPR * rs;
-  SS = settings.ss;
-  var k = Math.sqrt(maxc / Math.max(1, w0 * h0 * SS * SS));
-  if(k < 1){ w0 *= k; h0 *= k; }
+     samples.  It also lifts the cell cap: the accumulation lives in VRAM.
+     If the GPU cannot hold the buffers, try a smaller picture before
+     giving up on it. */
+  var shrink = 1, tries = 0, done = false;
+  while(!done){
+    var rs = settings.renderScale * ((animOn && !gpuOn) ? ANIM_SCALE : 1) * shrink;
+    var maxc = gpuOn ? GPU_MAXCELLS : MAXCELLS;
+    var w0 = cssW * DPR * rs;
+    var h0 = cssH * DPR * rs;
+    SS = settings.ss;
+    var k = Math.sqrt(maxc / Math.max(1, w0 * h0 * SS * SS));
+    if(k < 1){ w0 *= k; h0 *= k; }
+    outW = Math.max(16, Math.round(w0));
+    outH = Math.max(16, Math.round(h0));
+    histW = outW * SS;
+    histH = outH * SS;
 
-  outW = Math.max(16, Math.round(w0));
-  outH = Math.max(16, Math.round(h0));
-  histW = outW * SS;
-  histH = outH * SS;
-
-  cvO.width = Math.round(cssW * DPR); cvO.height = Math.round(cssH * DPR);
-  ctxO.setTransform(DPR, 0, 0, DPR, 0, 0);
-  fadeFrom = null;
-
-  if(gpuOn){
-    cvF.style.display = 'none';
-    glc.style.display = 'block';
-    hist = null; hr = null; hg = null; hb = null; hc = null;
-    imgData = null; imgBuf = null;
-    updateView();
-    clearHistogram();
-    gpuAlloc();
-    gpuUploadPalette();
-  } else {
-    glc.style.display = 'none';
-    cvF.style.display = 'block';
-    cvF.width = outW; cvF.height = outH;
-    var cells = histW * histH;
-    hist = new Float32Array(cells);
-    hr = new Float32Array(cells);
-    hg = new Float32Array(cells);
-    hb = new Float32Array(cells);
-    hc = new Float32Array(cells);   /* mean colour index, so a palette change
-                                       can recolour instead of starting over */
-    imgData = ctxF.createImageData(outW, outH);
-    imgBuf = imgData.data;
-    updateView();
-    clearHistogram();
+    if(gpuOn){
+      cvF.style.display = 'none';
+      glc.style.display = 'block';
+      hist = null; hr = null; hg = null; hb = null; hc = null;
+      imgData = null; imgBuf = null;
+      updateView();
+      clearHistogram();
+      if(gpuAlloc()){
+        gpuUploadPalette();
+        done = true;
+      } else if(++tries < 4){
+        shrink *= 0.7;
+      } else {
+        glc.style.display = 'none';
+        gpuOn = false; shrink = 1;
+        toast('Not enough GPU memory - using the CPU');
+      }
+    } else {
+      glc.style.display = 'none';
+      cvF.style.display = 'block';
+      cvF.width = outW; cvF.height = outH;
+      var cells = histW * histH;
+      hist = new Float32Array(cells);
+      hr = new Float32Array(cells);
+      hg = new Float32Array(cells);
+      hb = new Float32Array(cells);
+      hc = new Float32Array(cells);   /* mean colour index, so a palette change
+                                         can recolour instead of starting over */
+      imgData = ctxF.createImageData(outW, outH);
+      imgBuf = imgData.data;
+      updateView();
+      clearHistogram();
+      done = true;
+    }
   }
   $('stRes').textContent = histW + '×' + histH + (gpuOn ? '  GPU' : '  CPU');
   var rn = $('rendNote');
   if(rn) rn.textContent = gpuOn
-    ? 'GPU: ' + (GP*GP/1e6).toFixed(1) + 'M points per round, full resolution while animating. ' +
-      'EXPERIMENTAL - accumulation stops after the buffer is re-allocated, so avoid ' +
-      'resizing the window, changing resolution or toggling animation; reselect the ' +
-      'GPU option to restart it.'
+    ? 'GPU: ' + (GP*GP/1e6).toFixed(1) + 'M points per round, at full resolution while animating, with density estimation and glow.'
     : ('Running on the CPU' + (gpuWhy ? ' (' + gpuWhy + ')' : '') +
        '. Animation drops to ' + Math.round(ANIM_SCALE*100) + '% resolution to keep its sample density up.');
 }
 
 function activeCanvas(){ return gpuOn ? glc : cvF; }
 
+/* While one flame morphs into another the picture is not cleared: the trail
+   carries it.  When the morph ends, what is left of the old picture fades
+   under the new samples instead of being wiped (no flash, no restart from
+   noise).  gpuInTrans is set by the main loop around stepTransition(). */
+var cpuGhost = 0;
 function clearHistogram(){
-  dmax = 0; totalSamples = 0; accWeight = 1;
+  if((transOn || gpuInTrans) && totalSamples > 0 && (gpuOn || hist)){
+    if(!gpuOn && !transOn){ renormalize(); cpuGhost = 45; }
+    return;
+  }
+  dmax = 0; totalSamples = 0; accWeight = 1; cpuGhost = 0;
   reseedPoint();
   if(!hist) return;                      /* GPU mode keeps no CPU buffers */
   hist.fill(0); hr.fill(0); hg.fill(0); hb.fill(0); hc.fill(0);

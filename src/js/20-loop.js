@@ -25,22 +25,18 @@ function frame(ms){
 
   if(gpuOn){
     if(!paused){
-      if(transOn) stepTransition(dt);
+      if(transOn){
+        /* gpuInTrans: a reset requested by the morph code (start, end)
+           keeps the picture instead of wiping it */
+        gpuInTrans = true;
+        try{ stepTransition(dt); }finally{ gpuInTrans = false; }
+      }
       if(animOn) stepAnimation(dt);
       gpuRender(dt);
       dirtyDisplay = false;
-      /* hold ~55fps by trading rounds per frame, the GPU equivalent of the
-         CPU's sample budget */
-      if(settings.adaptive && dt > 0.005 && dt < 0.2){
-        var kMax = gpuMaxRounds();
-        if(dt > 0.028 && gpuK > 1) gpuK--;                    /* below ~36fps: back off */
-        else if(dt < 0.016 && gpuK < kMax) gpuK++;            /* above ~62fps: push */
-        if(gpuK > kMax) gpuK = kMax;
-      }
+      gpuAdapt(dt);
     } else if(dirtyDisplay || fadeFrom){
-      gpuUploadFlame();
-      gpuToneMap();
-      gpuComposite(fadeFrom ? Math.min(1, fadeT) : 1, null);
+      gpuRedraw();
       dirtyDisplay = false;
     }
     if(dt > 0) rateEMA += (gpuK*GP*GP/dt - rateEMA) * 0.1;
@@ -48,8 +44,14 @@ function frame(ms){
     var t0 = performance.now(), did = 0;
     if(!paused){
       if(transOn){
-        stepTransition(dt);
-        if(!animOn){ accWeight /= 0.9; if(accWeight > 1e18) renormalize(); }
+        gpuInTrans = true;
+        try{ stepTransition(dt); }finally{ gpuInTrans = false; }
+        if(!animOn){ accWeight /= Math.pow(TRANS_TRAIL, Math.min(4, dt*60)); if(accWeight > 1e18) renormalize(); }
+      } else if(cpuGhost > 0 && !animOn){
+        /* the end of a morph: the old picture fades under the new samples */
+        var gk = Math.min(4, Math.max(0.25, dt*60));
+        accWeight /= Math.pow(0.88, gk); cpuGhost -= gk;
+        if(accWeight > 1e18) renormalize();
       }
       if(animOn) stepAnimation(dt);
       did = iterate(budgetPts);
@@ -85,6 +87,35 @@ function frame(ms){
     updateStatus();
     if(!saver && !animOn) drawOverlay();
   }
+}
+
+/* Rounds per frame.  The controller holds the frame time near 60 fps: it
+   backs off when frames keep missing the budget (a single hitch does not
+   count), climbs quickly while there is plenty of room, and otherwise
+   probes one round higher every so often - a vsync-locked 60 Hz display
+   shows no sign of spare GPU time, so the only way to find it is to try.
+   A probe that fails is undone and the next one waits twice as long. */
+var adSlow = 0, adLock = 90, adBackoff = 180, adStable = 0, adProbe = 0, adHold = 0, adFast = 12;
+function gpuAdapt(dt){
+  if(!settings.adaptive || dt < 0.002 || dt > 0.25) return;
+  var ms = dt * 1000, kMax = gpuMaxRounds();
+  adSlow = adSlow * 0.93 + (ms > 19.5 ? 1 : 0);
+  adFast += (ms - adFast) * 0.2;
+  if(adHold > 0) adHold--;
+  if(adLock > 0) adLock--;
+  if(adSlow > 1.6 && gpuK > 1){
+    if(adProbe > 0){ adBackoff = Math.min(3600, adBackoff * 2); adLock = adBackoff; }
+    adProbe = 0; adStable = 0;
+    gpuK = (ms > 33 && gpuK > 4) ? Math.max(1, Math.floor(gpuK * 0.75)) : gpuK - 1;
+    adSlow = 0.8; adHold = 8;
+    return;
+  }
+  if(adProbe > 0){ if(--adProbe === 0) adBackoff = Math.max(180, adBackoff >> 1); return; }
+  if(adHold > 0 || gpuK >= kMax) return;
+  if(adFast < 11 && adSlow < 0.3){ gpuK++; adHold = 3; return; }
+  if(adSlow < 0.3){
+    if(++adStable >= 60 && adLock <= 0){ gpuK++; adProbe = 40; adStable = 0; adHold = 6; }
+  } else adStable = 0;
 }
 
 function fmtNum(n){
